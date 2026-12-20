@@ -1,0 +1,14 @@
+{
+  "name": "learning-engine",
+  "private": true,
+  "workspaces": ["apps/*"],
+  "scripts": {
+    "dev:api": "npm run dev -w apps/api",
+    "build": "npm run build -w apps/api",
+    "test": "npm test -w apps/api",
+    "typecheck": "npm run typecheck -w apps/api",
+    "seed:admin": "npm run seed:admin -w apps/api",
+    "services:up": "docker compose up -d",
+    "services:down": "docker compose down"
+  }
+}

@@ -1,0 +1,18 @@
+# Local development services only. The API and dashboard run on the host.
+# Host ports can be changed with MONGO_PORT / REDIS_PORT if they clash with other projects.
+services:
+  mongo:
+    image: mongo:8
+    ports:
+      - "127.0.0.1:${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+  redis:
+    image: redis:8-alpine
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6381}:6379"
+    volumes:
+      - redis-data:/data
+volumes:
+  mongo-data:
+  redis-data:
