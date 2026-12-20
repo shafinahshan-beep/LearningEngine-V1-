@@ -17,9 +17,17 @@ const videoSchema = new Schema(
     thumbnailUrl: { type: String, default: "" },
     durationSeconds: { type: Number, required: true, min: 0 },
     chapters: { type: [chapterSchema], default: [] },
+    /** Spoken language from YouTube metadata, used to pick the right caption track. */
+    audioLanguage: { type: String, default: null },
     transcript: {
       status: { type: String, enum: TRANSCRIPT_STATUSES, default: "pending" },
       language: { type: String, default: null },
+      kind: { type: String, enum: ["manual", "auto", null], default: null },
+      /** Which provider supplied it ("youtube", "supadata", "upload"). */
+      provider: { type: String, default: null },
+      /** Last provider failure, for retrying later. */
+      error: { type: String, default: null },
+      updatedAt: { type: Date, default: null },
       /** "[HH:MM:SS] text" lines, one per caption. Large, so excluded from queries by default. */
       lines: { type: String, default: "", select: false },
     },
