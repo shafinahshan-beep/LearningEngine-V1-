@@ -85,6 +85,18 @@ describe("fetchSource", () => {
     expect(calls.filter((c) => c.pathname.endsWith("/playlistItems"))).toHaveLength(2)
   })
 
+  it.each([
+    ["a signed playlist image, which would expire", "https://i9.ytimg.com/s_p/PL/maxres.jpg?sqp=abc&rs=def", "https://i.ytimg.com/vid00000001.jpg"],
+    ["a permanent playlist image", "https://i.ytimg.com/vi/other/hq.jpg", "https://i.ytimg.com/vi/other/hq.jpg"],
+  ])("picks the right course image for %s", async (_name, image, expected) => {
+    mockYouTube((url) => {
+      if (url.pathname.endsWith("/playlists")) return { body: { items: [{ snippet: { title: "t", description: "", channelTitle: "", thumbnails: { high: { url: image } } } }] } }
+      if (url.pathname.endsWith("/playlistItems")) return { body: { items: [{ contentDetails: { videoId: "vid00000001" } }] } }
+      return { body: { items: [video("vid00000001")] } }
+    })
+    expect((await fetchSource({ type: "playlist", id: "PLtest12345" })).thumbnailUrl).toBe(expected)
+  })
+
   it("rejects sources over 20 hours", async () => {
     mockYouTube(() => ({ body: { items: [video("aaaaaaaaaaa", "PT21H")] } }))
     await expect(fetchSource({ type: "video", id: "aaaaaaaaaaa" })).rejects.toMatchObject({ code: "TOO_LARGE" })

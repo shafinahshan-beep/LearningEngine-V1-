@@ -10,6 +10,7 @@ export const publicRoutes = Router()
 
 publicRoutes.use(publicLimiter)
 
+publicRoutes.get("/categories", controller.categories)
 publicRoutes.get("/courses", validate(publicListQuery, "query"), controller.list)
 publicRoutes.get("/courses/:ref", validate(courseRefParams, "params"), controller.get)
 publicRoutes.get("/courses/:ref/lessons/:position", validate(lessonRefParams, "params"), controller.lesson)

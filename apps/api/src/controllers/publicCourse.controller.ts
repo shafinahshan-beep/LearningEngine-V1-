@@ -19,6 +19,12 @@ export async function list(_req: Request, res: Response) {
   ok(res, items, 200, meta)
 }
 
+export async function categories(_req: Request, res: Response) {
+  const items = await courses.listPublishedCategories()
+  cache(res)
+  ok(res, items)
+}
+
 export async function get(_req: Request, res: Response) {
   const { ref } = res.locals.validated.params as z.infer<typeof courseRefParams>
   const course = await courses.getPublishedCourse(ref)

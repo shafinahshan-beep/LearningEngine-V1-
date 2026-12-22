@@ -15,6 +15,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 5 | Public + admin REST API | ✅ Done (verified over HTTP on the real course) |
 | 6 | Admin dashboard | ✅ Done (verified in the browser against the real API) |
 | 7 | Hardening | ✅ Done (failure drills run against the real stack) |
+| 8 | Student website | ✅ Done (checked in the browser on a copy of the real course) |
 
 ## Layout
 
@@ -38,6 +39,7 @@ apps/
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
+  student/                student website: React + Vite + Tailwind, public API only, no sign-in
 docker-compose.yml        MongoDB + Redis for local development
 ```
 
@@ -112,6 +114,24 @@ Open http://localhost:5173 and sign in with the seeded admin. In development Vit
 
 The admin token is kept in the browser's localStorage and sent as a Bearer token; it expires after `JWT_EXPIRES_IN`. `npm run build` builds the API and the dashboard (`apps/dashboard/dist`, static files to serve from any web server, with `/api` routed to the API).
 
+## Student website
+
+`apps/student` is where learners take published courses. It reads only the public API, so it needs no key and no sign-in.
+
+```powershell
+npm run dev:api
+npm run dev:student
+```
+
+Open http://localhost:5174. **A course appears here once it is published in the dashboard** (drafts and unpublished courses never do); a publish or edit can take a few minutes to show, because the public API's answers are cached.
+
+- **Catalog**: search, category and level filters (kept in the address, so they can be shared), and "Continue where you left off".
+- **Course page**: the course as a strip cut into lessons, modules, objectives, and a start/continue button.
+- **Lesson page**: the video from the lesson's start to its end, notes, key terms, and the lesson list. YouTube's player stops at the lesson's end, but a learner can still drag past it.
+- **Progress** is saved in the browser (`localStorage`), keyed by course and lesson id. It doesn't follow a learner to another device, and regenerating a course resets it, because its lessons get new ids.
+
+`npm run build` writes static files to `apps/student/dist`. Serve them from any web server with `/api` routed to the API and unknown paths falling back to `index.html`. The site's own `Referrer-Policy` must not be `no-referrer`: YouTube refuses to play embeds without a referrer.
+
 ## Running in production
 
 - **Processes:** run the API with `RUN_WORKER=false` and one worker with `npm run worker:prod` (after `npm run build`). One worker builds one course at a time; the AI is the bottleneck, so more workers only help with more GPU or a hosted model.
@@ -145,7 +165,7 @@ The admin token is kept in the browser's localStorage and sent as a Bearer token
 | `npm run dev:api` | API with reload |
 | `npm test` | Tests (needs `npm run services:up`; uses the `course-service-test` database) |
 | `npm run typecheck` | TypeScript check |
-| `npm run build` | Compile the API to `apps/api/dist` |
+| `npm run build` | Build the API and both websites into their `dist` folders |
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
 | `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
 | `npm run build:course -- "<url>" [--regenerate]` | Build a course end to end through the real queue, printing the build log live |
@@ -159,6 +179,7 @@ Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
 | GET | `/health` | none | MongoDB and Redis status |
+| GET | `/categories` | none | Categories of published courses, for filters |
 | GET | `/courses`, `/courses/:slug`, `/courses/:slug/lessons/:position` | none | Published courses only, cacheable |
 | POST | `/auth/login` | none | Admin JWT |
 | POST | `/admin/courses/generate` | admin | Build a course from a YouTube link |

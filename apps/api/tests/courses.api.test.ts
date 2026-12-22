@@ -65,6 +65,20 @@ describe("public course API", () => {
     expect(paged.body.data).toHaveLength(1)
   })
 
+  it("lists the categories of published courses only, merged across letter case", async () => {
+    await seedCourse({ status: "published" })
+    await seedCourse({ slug: "node-two", category: "backend", status: "published", youtubeId: "vidB0000001" })
+    await seedCourse({ slug: "ai-one", category: "AI", status: "published", youtubeId: "vidC0000001" })
+    await seedCourse({ slug: "hidden", category: "Secret", youtubeId: "vidD0000001" })
+
+    const res = await request(app).get("/api/v1/categories").expect(200)
+    expect(res.body.data).toEqual([
+      { name: "AI", courseCount: 1 },
+      { name: "Backend", courseCount: 2 },
+    ])
+    expect(res.headers["cache-control"]).toMatch(/max-age=60/)
+  })
+
   it("treats search text literally, not as a regular expression", async () => {
     await seedCourse({ status: "published" })
     expect((await request(app).get("/api/v1/courses?search=.*").expect(200)).body.data).toHaveLength(0)

@@ -68,6 +68,16 @@ function toCard(c: CourseDoc & { _id: Types.ObjectId }) {
   }
 }
 
+/** Categories of published courses with their course counts, merged across letter case (as the filter is). */
+export async function listPublishedCategories() {
+  return Course.aggregate<{ name: string; courseCount: number }>([
+    { $match: { status: "published" } },
+    { $group: { _id: { $toLower: "$category" }, name: { $min: "$category" }, courseCount: { $sum: 1 } } },
+    { $sort: { _id: 1 } },
+    { $project: { _id: 0, name: 1, courseCount: 1 } },
+  ])
+}
+
 /** A published course with its modules and lesson outlines (no notes). */
 export async function getPublishedCourse(ref: string) {
   const course = await findPublished(ref)
