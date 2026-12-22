@@ -49,7 +49,7 @@ describe("POST /api/v1/auth/login", () => {
   it("rejects an invalid body with 400 and field details", async () => {
     const res = await request(app).post("/api/v1/auth/login").send({ email: "not-an-email" })
     expect(res.status).toBe(400)
-    expect(res.body.error.code).toBe("BAD_REQUEST")
+    expect(res.body.error.code).toBe("VALIDATION_ERROR")
     const paths = res.body.error.details.map((d: { path: string }) => d.path)
     expect(paths).toEqual(expect.arrayContaining(["email", "password"]))
   })
