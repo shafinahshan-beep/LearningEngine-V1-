@@ -26,6 +26,19 @@ const schema = z.object({
   /** Preferred caption language (e.g. "en"). Empty: the video's spoken language. */
   TRANSCRIPT_LANGUAGE: z.string().optional().transform((v) => v || undefined),
   SUPADATA_API_KEY: z.string().optional(),
+
+  /** LLM fallback chain, tried in order: "ollama:<model>" or "openai:<model>" (any OpenAI-compatible API). */
+  LLM_MODELS: z
+    .string()
+    .default("ollama:qwen3.5:9b")
+    .transform((v) => v.split(",").map((s) => s.trim()).filter(Boolean)),
+  LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(180_000),
+  /** LLM calls running at once. Keep low for a local model. */
+  LLM_CONCURRENCY: z.coerce.number().int().min(1).max(32).default(2),
+  OLLAMA_BASE_URL: z.string().default("http://localhost:11434"),
+  OLLAMA_NUM_CTX: z.coerce.number().int().positive().default(16_384),
+  OPENAI_BASE_URL: z.string().default("https://api.openai.com/v1"),
+  OPENAI_API_KEY: z.string().optional(),
 })
 
 export type Env = z.infer<typeof schema>
