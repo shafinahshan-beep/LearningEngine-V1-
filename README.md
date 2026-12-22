@@ -11,7 +11,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 1 | Foundation: monorepo, API skeleton, config, MongoDB + Redis, models, admin auth, errors, tests | ✅ Done |
 | 2 | YouTube metadata, chapters, transcripts, manual upload | ✅ Done (playlist check needs a YouTube API key) |
 | 3 | Lesson planning (windows, plan repair), modules | ✅ Done (verified with local qwen3.5:9b on a 4.5 h tutorial) |
-| 4 | Lesson notes + BullMQ pipeline | ⏳ |
+| 4 | Lesson notes + BullMQ pipeline | ✅ Done (real 10-video course built in 7.5 min with local qwen3.5:9b) |
 | 5 | Public + admin REST API | ⏳ |
 | 6 | Admin dashboard | ⏳ |
 | 7 | Hardening | ⏳ |
@@ -32,7 +32,9 @@ apps/
       utils/              URL parsing, durations, chapters, transcript lines, SRT/VTT
       providers/llm/      LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
       services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
-      jobs/               (Phase 4: generation pipeline)
+      services/writing/   lesson notes and course details
+      services/generation.service.ts  start / rebuild / status of course builds
+      jobs/               BullMQ queue, worker and the build pipeline (buildCourse.ts)
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
   dashboard/              (Phase 6)
@@ -70,6 +72,27 @@ Each video is split into lessons of 8–15 minutes (hard limits 4–18):
 
 Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,openai:gpt-4.1-mini`. A model that fails all its retries is skipped for 60 s.
 
+## How a course is built
+
+`startGeneration(url)` creates a draft course and queues a BullMQ job. The worker runs these steps, each saved to MongoDB and shown in the build log (`GenerationLog`):
+
+| Step | Progress | What happens |
+|---|---|---|
+| metadata | 0–5 % | Playlist/video metadata from the YouTube API |
+| captions:<video> | 5–15 % | Transcript per video (cached; "no captions" is fine as long as one video has them) |
+| plan:<video> | 15–30 % | Lesson plan per video (see above) |
+| lessons | | Lessons saved in course order |
+| modules | 30–35 % | Lessons grouped into modules |
+| lesson:<n> | 35–95 % | Study notes per lesson, written only from that lesson's transcript; the title is checked against the content |
+| details | 95–100 % | Course title, description, audience, level, prerequisites, objectives |
+
+- **Resume:** a finished step is never run again. A retry (3 attempts, exponential backoff) or a rebuild continues from the first unfinished step.
+- **Failures:** a broken link, an oversized source or no captions anywhere fail at once with a clear message. A lesson whose notes fail is marked `failed` and the build goes on; a warning tells the admin to rebuild.
+- **One build per course:** the same link returns the existing course. A course that says it is building with no job behind it is reported as `stalled` and can be rebuilt.
+- Generated courses are **drafts**; nothing is public until an admin publishes it.
+
+The worker runs inside the API process by default (`RUN_WORKER=true`). In production, set `RUN_WORKER=false` and run `npm run worker` separately.
+
 ## Scripts
 
 | Command | What it does |
@@ -80,6 +103,8 @@ Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,
 | `npm run build` | Compile the API to `apps/api/dist` |
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
 | `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
+| `npm run build:course -- "<url>" [--regenerate]` | Build a course end to end through the real queue, printing the build log live |
+| `npm run worker -w apps/api` | Run the course worker on its own |
 | `npm run seed:admin` | Create the admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`-- --reset-password` to change it) |
 
 ## API so far

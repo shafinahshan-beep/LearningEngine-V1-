@@ -2,19 +2,29 @@ import { env } from "./config/env.js"
 import { createApp } from "./app.js"
 import { connectMongo, disconnectMongo } from "./db/mongo.js"
 import { connectRedis, disconnectRedis } from "./db/redis.js"
+import { closeQueue } from "./jobs/queue.js"
+import { startCourseWorker, stopWorker } from "./jobs/worker.js"
 import { logger } from "./utils/logger.js"
 
 async function main() {
   await connectMongo()
   await connectRedis()
 
+  const worker = env.RUN_WORKER ? startCourseWorker() : null
+  if (worker) logger.info("Course worker running in the API process")
+
   const server = createApp().listen(env.PORT, () => {
     logger.info(`Course service listening on http://localhost:${env.PORT}/api/v1`)
   })
 
+  let stopping = false
   const shutdown = async (signal: string) => {
+    if (stopping) return
+    stopping = true
     logger.info({ signal }, "Shutting down")
     server.close()
+    if (worker) await stopWorker(worker)
+    await closeQueue()
     await Promise.allSettled([disconnectMongo(), disconnectRedis()])
     process.exit(0)
   }

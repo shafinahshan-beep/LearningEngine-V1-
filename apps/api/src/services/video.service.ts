@@ -125,7 +125,7 @@ export async function setManualTranscript(youtubeId: string, content: string, la
         "transcript.updatedAt": new Date(),
       },
     },
-    { new: true }
+    { returnDocument: "after" }
   )
   if (!video) throw HttpError.notFound("That video isn't part of any course yet")
   return { youtubeId, status: "manual" as const, language: language ?? null, lineCount: countLines(lines) }

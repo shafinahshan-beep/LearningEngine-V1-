@@ -39,6 +39,14 @@ const schema = z.object({
   OLLAMA_NUM_CTX: z.coerce.number().int().positive().default(16_384),
   OPENAI_BASE_URL: z.string().default("https://api.openai.com/v1"),
   OPENAI_API_KEY: z.string().optional(),
+
+  /** Run the course-generation worker inside the API process (simplest for development). */
+  RUN_WORKER: z
+    .enum(["true", "false"])
+    .default("true")
+    .transform((v) => v === "true"),
+  /** Redis key prefix for the job queue (tests use their own). */
+  QUEUE_PREFIX: z.string().default("bull"),
 })
 
 export type Env = z.infer<typeof schema>
