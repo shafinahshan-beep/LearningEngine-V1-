@@ -17,8 +17,9 @@ export interface TranscriptProvider {
 }
 
 export class TranscriptProviderError extends Error {
+  /** `provider` empty: the message already says which providers failed. */
   constructor(provider: string, message: string) {
-    super(`${provider}: ${message}`)
+    super(provider ? `${provider}: ${message}` : message)
     this.name = "TranscriptProviderError"
   }
 }

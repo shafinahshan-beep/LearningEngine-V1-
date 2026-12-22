@@ -14,7 +14,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 4 | Lesson notes + BullMQ pipeline | ✅ Done (real 10-video course built in 7.5 min with local qwen3.5:9b) |
 | 5 | Public + admin REST API | ✅ Done (verified over HTTP on the real course) |
 | 6 | Admin dashboard | ✅ Done (verified in the browser against the real API) |
-| 7 | Hardening | ⏳ |
+| 7 | Hardening | ✅ Done (failure drills run against the real stack) |
 
 ## Layout
 
@@ -111,6 +111,32 @@ Open http://localhost:5173 and sign in with the seeded admin. In development Vit
 - **Course editor**: the whole course drawn as one strip cut into lessons; modules and lessons with times, lengths and notes status; a player limited to the selected lesson's slice; notes; editing of lessons (times are checked), module titles and course details; rewriting a lesson's notes; publish, unpublish and delete.
 
 The admin token is kept in the browser's localStorage and sent as a Bearer token; it expires after `JWT_EXPIRES_IN`. `npm run build` builds the API and the dashboard (`apps/dashboard/dist`, static files to serve from any web server, with `/api` routed to the API).
+
+## Running in production
+
+- **Processes:** run the API with `RUN_WORKER=false` and one worker with `npm run worker:prod` (after `npm run build`). One worker builds one course at a time; the AI is the bottleneck, so more workers only help with more GPU or a hosted model.
+- **Behind a proxy** (nginx, a load balancer): set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's IP for rate limiting. Without a proxy leave it at `0`: the client IP header is then ignored, so it can't be faked to dodge the limits.
+- **Secrets:** `JWT_SECRET` (at least 32 characters), the YouTube key and any hosted-LLM key stay in the API's environment. The dashboard never sees them.
+- **CORS:** set `CORS_ORIGINS` to the dashboard's origin if it is served from another domain.
+- **Restarts and deploys:** stopping the API or worker waits up to 10 s for the current step, then stops. When a worker runs again it picks up the interrupted build within about a minute and resumes it from its last finished step (a build may be interrupted twice before it is marked failed). Tested by killing the API mid-build: only the unfinished lesson notes ran again.
+- **Health:** `GET /api/v1/health` answers 503 when MongoDB or Redis is down; use it for load-balancer checks.
+
+## When things go wrong
+
+| What you see | Why | What to do |
+|---|---|---|
+| Build failed: "None of these videos have captions" | No video has captions | Upload a transcript for at least one video (`POST /admin/videos/:id/transcript`), then rebuild |
+| Build failed: "Couldn't read the captions of …" | YouTube refused or timed out on every caption source (rate limit, network) | Wait and rebuild; add `supadata` to `TRANSCRIPT_PROVIDERS` as a fallback |
+| Build failed: "The YouTube API daily quota is used up" | YouTube Data API quota | Wait for the daily reset, then rebuild |
+| "This build stopped" (stalled) | The worker died, or Redis lost the job | Resume the build; finished steps are kept |
+| "No worker is running" | A build is queued but nothing processes builds | Start the API with `RUN_WORKER=true`, or `npm run worker` |
+| Steps marked "interrupted" | The build stopped during that step | Resume the build; that step runs again |
+| Lessons with "Notes failed" | The AI failed on those lessons (the build still finished) | Retry failed lessons, or "Write notes again" on one lesson |
+| Lessons with "Little speech" | That part of the video is music, silence or uncaptioned | Check it; write notes by hand if it needs them |
+| Lessons named after chapters with no notes, marked "metadata-only" | That video has no captions | Upload captions and rebuild |
+| 503 `QUEUE_UNAVAILABLE` when generating | Redis is down | Start Redis; the course is marked failed so you can rebuild it then |
+| 503 `DATABASE_UNAVAILABLE` | MongoDB is down | Start MongoDB |
+| Planning is slow or every part falls back to chapters | The model is slow, overloaded or down | Check `ollama ps` (other loaded models compete for GPU memory); the course is still built from chapters, with a warning |
 
 ## Scripts
 

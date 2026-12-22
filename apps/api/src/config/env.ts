@@ -45,6 +45,13 @@ const schema = z.object({
     .enum(["true", "false"])
     .default("true")
     .transform((v) => v === "true"),
+  /**
+   * How many reverse proxies sit in front of the API (0 = none). Only with a proxy may the client IP
+   * be read from X-Forwarded-For; otherwise anyone could fake it and dodge the rate limits.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
+  /** Longest wait for one transcript provider before trying the next. */
+  TRANSCRIPT_TIMEOUT_MS: z.coerce.number().int().min(5000).default(60_000),
   /** Redis key prefix for the job queue (tests use their own). */
   QUEUE_PREFIX: z.string().default("bull"),
 })
