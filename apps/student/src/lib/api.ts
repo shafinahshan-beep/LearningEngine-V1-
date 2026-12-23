@@ -1,28 +1,44 @@
-/** Read-only client for the public Course Service API. No sign-in: only published courses are ever returned. */
+import type { Progress } from "./progress"
+
+/** Client for the public course API and the learner's own account. The session is a cookie that scripts can't read. */
 export class ApiError extends Error {
   constructor(
     public status: number,
-    message: string
+    message: string,
+    /** Messages for single form fields, by field name. */
+    public fields: Record<string, string> = {}
   ) {
     super(message)
   }
 }
 
-type Envelope<T> = { success: true; data: T; meta?: PageMeta } | { success: false; error: { code: string; message: string } }
+type Envelope<T> = { success: true; data: T; meta?: PageMeta } | { success: false; error: { code: string; message: string; details?: unknown } }
 
-async function request<T>(path: string): Promise<{ data: T; meta?: PageMeta }> {
+async function request<T>(path: string, method = "GET", body?: unknown): Promise<{ data: T; meta?: PageMeta }> {
   let res: Response
   try {
-    res = await fetch(`/api/v1${path}`)
+    res = await fetch(`/api/v1${path}`, { method, ...(body !== undefined && { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) })
   } catch {
     throw new ApiError(0, "Can't reach the course library. Check your connection and try again.")
   }
   const json = (await res.json().catch(() => null)) as Envelope<T> | null
   if (json?.success) return { data: json.data, meta: json.meta }
-  if (res.status === 429) throw new ApiError(429, "Too many requests from your connection. Wait a minute, then try again.")
+  if (res.status === 429) {
+    const minutes = Math.max(1, Math.ceil(Number(res.headers.get("Retry-After")) / 60) || 1)
+    throw new ApiError(429, `Too many tries from your connection. Wait ${minutes === 1 ? "a minute" : `${minutes} minutes`}, then try again.`)
+  }
   if (res.status >= 500 || !json) throw new ApiError(res.status, "The course library isn't answering right now. Try again shortly.")
-  throw new ApiError(res.status, json.error.message)
+  throw new ApiError(res.status, json.error.message, fieldMessages(json.error.details))
 }
+
+function fieldMessages(details: unknown): Record<string, string> {
+  if (!Array.isArray(details)) return {}
+  const list = details as { path: string; message: string }[]
+  // Reversed, so the first message for a field wins.
+  return Object.fromEntries(list.filter((d) => d.path).map((d) => [d.path, d.message] as const).reverse())
+}
+
+const send = <T>(method: string, path: string, body?: unknown) => request<T>(`/student${path}`, method, body).then((r) => r.data)
 
 const ref = encodeURIComponent
 
@@ -31,8 +47,19 @@ export const api = {
   categories: () => request<Category[]>("/categories").then((r) => r.data),
   course: (slugOrId: string) => request<Course>(`/courses/${ref(slugOrId)}`).then((r) => r.data),
   lesson: (slug: string, position: string) => request<Lesson>(`/courses/${ref(slug)}/lessons/${ref(position)}`).then((r) => r.data),
+
+  me: () => send<Student | null>("GET", "/me"),
+  signUp: (body: { name: string; email: string; password: string }) => send<Student>("POST", "/signup", body),
+  signIn: (body: { email: string; password: string }) => send<Student>("POST", "/signin", body),
+  signOut: () => send<null>("POST", "/signout"),
+  changePassword: (body: { currentPassword: string; newPassword: string }) => send<null>("POST", "/password", body),
+  deleteAccount: (body: { password: string }) => send<null>("DELETE", "/account", body),
+  progress: () => send<Progress>("GET", "/progress"),
+  mergeProgress: (local: Progress) => send<Progress>("POST", "/progress/merge", local),
+  recordLesson: (courseId: string, lessonId: string, done?: boolean) => send<null>("PATCH", `/progress/${ref(courseId)}`, { lessonId, done }),
 }
 
+export type Student = { id: string; name: string; email: string }
 export type PageMeta = { page: number; limit: number; total: number; pages: number }
 export type Category = { name: string; courseCount: number }
 export type Level = "beginner" | "intermediate" | "advanced" | "all-levels"

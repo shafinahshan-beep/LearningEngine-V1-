@@ -16,6 +16,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 6 | Admin dashboard | ✅ Done (verified in the browser against the real API) |
 | 7 | Hardening | ✅ Done (failure drills run against the real stack) |
 | 8 | Student website | ✅ Done (checked in the browser on a copy of the real course) |
+| 9 | Student accounts | ✅ Done (checked in the browser on a copy of the real course) |
 
 ## Layout
 
@@ -39,7 +40,7 @@ apps/
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
-  student/                student website: React + Vite + Tailwind, public API only, no sign-in
+  student/                student website: React + Vite + Tailwind, with optional student accounts
 docker-compose.yml        MongoDB + Redis for local development
 ```
 
@@ -116,7 +117,7 @@ The admin token is kept in the browser's localStorage and sent as a Bearer token
 
 ## Student website
 
-`apps/student` is where learners take published courses. It reads only the public API, so it needs no key and no sign-in.
+`apps/student` is where learners take published courses. Anyone can take a course without an account; signing in keeps their progress on every device.
 
 ```powershell
 npm run dev:api
@@ -128,7 +129,10 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 - **Catalog**: search, category and level filters (kept in the address, so they can be shared), and "Continue where you left off".
 - **Course page**: the course as a strip cut into lessons, modules, objectives, and a start/continue button.
 - **Lesson page**: the video from the lesson's start to its end, notes, key terms, and the lesson list. YouTube's player stops at the lesson's end, but a learner can still drag past it.
-- **Progress** is saved in the browser (`localStorage`), keyed by course and lesson id. It doesn't follow a learner to another device, and regenerating a course resets it, because its lessons get new ids.
+- **Progress** is saved in the browser (`localStorage`) while signed out, and in the account when signed in. Signing in moves the browser's progress into the account. Regenerating a course resets everyone's progress in it, because its lessons get new ids.
+- **Accounts**: sign up with a name, email and password; change the password; delete the account with all its progress. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
+
+Not built yet: resetting a forgotten password and confirming email addresses. Both need an email provider.
 
 `npm run build` writes static files to `apps/student/dist`. Serve them from any web server with `/api` routed to the API and unknown paths falling back to `index.html`. The site's own `Referrer-Policy` must not be `no-referrer`: YouTube refuses to play embeds without a referrer.
 
@@ -137,6 +141,7 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 - **Processes:** run the API with `RUN_WORKER=false` and one worker with `npm run worker:prod` (after `npm run build`). One worker builds one course at a time; the AI is the bottleneck, so more workers only help with more GPU or a hosted model.
 - **Behind a proxy** (nginx, a load balancer): set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's IP for rate limiting. Without a proxy leave it at `0`: the client IP header is then ignored, so it can't be faked to dodge the limits.
 - **Secrets:** `JWT_SECRET` (at least 32 characters), the YouTube key and any hosted-LLM key stay in the API's environment. The dashboard never sees them.
+- **HTTPS:** with `NODE_ENV=production` the student session cookie is only sent over HTTPS, so sign-in won't work on a plain `http://` address. Serve the student site and `/api` from the same origin; the cookie isn't sent across sites.
 - **CORS:** set `CORS_ORIGINS` to the dashboard's origin if it is served from another domain.
 - **Restarts and deploys:** stopping the API or worker waits up to 10 s for the current step, then stops. When a worker runs again it picks up the interrupted build within about a minute and resumes it from its last finished step (a build may be interrupted twice before it is marked failed). Tested by killing the API mid-build: only the unfinished lesson notes ran again.
 - **Health:** `GET /api/v1/health` answers 503 when MongoDB or Redis is down; use it for load-balancer checks.
@@ -181,6 +186,9 @@ Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 | GET | `/health` | none | MongoDB and Redis status |
 | GET | `/categories` | none | Categories of published courses, for filters |
 | GET | `/courses`, `/courses/:slug`, `/courses/:slug/lessons/:position` | none | Published courses only, cacheable |
+| POST | `/student/signup`, `/student/signin`, `/student/signout` | none | Student account; sets a session cookie |
+| GET | `/student/me`, `/student/progress` | student | The account and its progress |
+| PATCH | `/student/progress/:courseId` | student | Lesson opened, finished or un-finished |
 | POST | `/auth/login` | none | Admin JWT |
 | POST | `/admin/courses/generate` | admin | Build a course from a YouTube link |
 | GET | `/admin/courses`, `/admin/courses/:id`, `/admin/courses/:id/build-log`, `/admin/stats` | admin | Review drafts, follow builds |

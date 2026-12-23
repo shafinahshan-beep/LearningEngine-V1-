@@ -31,9 +31,15 @@ export function verifyToken(token: string): TokenPayload {
 // Compared against when the email is unknown, so a wrong email and a wrong password take the same time.
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", BCRYPT_ROUNDS)
 
+/** Checks a password. Pass undefined when the account doesn't exist; it takes the same time and is always false. */
+export async function passwordMatches(password: string, hash: string | undefined) {
+  const same = await bcrypt.compare(password, hash ?? DUMMY_HASH)
+  return same && hash !== undefined
+}
+
 export async function login(email: string, password: string) {
   const admin = await Admin.findOne({ email }).select("+passwordHash")
-  const valid = await bcrypt.compare(password, admin?.passwordHash ?? DUMMY_HASH)
+  const valid = await passwordMatches(password, admin?.passwordHash)
   if (!admin || !valid) throw HttpError.unauthorized("Invalid email or password")
 
   const payload: TokenPayload = { sub: admin.id, email: admin.email, role: admin.role }

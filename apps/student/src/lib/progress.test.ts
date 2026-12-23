@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { markLesson, parseProgress, recentCourses, resumeLesson, visitLesson } from "./progress"
+import { markLesson, parseProgress, recentCourses, resumeLesson, sendable, visitLesson } from "./progress"
 
 const lessons = ["a", "b", "c"].map((id) => ({ id }))
 
@@ -56,4 +56,9 @@ describe("resumeLesson", () => {
 it("recentCourses lists the newest first, up to the limit", () => {
   const p = visitLesson(visitLesson(visitLesson({}, "one", "a", 1), "two", "a", 3), "three", "a", 2)
   expect(recentCourses(p, 2)).toEqual(["two", "three"])
+})
+
+it("sendable drops what the API would refuse and keeps the rest", () => {
+  const [course, a] = ["1".repeat(24), "a".repeat(24)]
+  expect(sendable({ bad: { done: [], last: null, at: 1 }, [course]: { done: [a, "x"], last: "x", at: -5 } })).toEqual({ [course]: { done: [a], last: null, at: 0 } })
 })

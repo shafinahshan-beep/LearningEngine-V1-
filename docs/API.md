@@ -80,6 +80,26 @@ Body `{ email, password }` → `{ token, expiresIn, admin { id, email, role } }`
 
 The signed-in admin.
 
+## Student
+
+Learner accounts, used by the student site. Sign-up and sign-in set the `learning-session` cookie (`HttpOnly`, `SameSite=Lax`, 30 days, `Secure` in production); there is no token to handle. An admin token doesn't work here, and a student session doesn't work on admin routes. Changes sent from another site are refused with 403. Responses are never cached.
+
+Limits per IP: 120 requests a minute, 10 failed password attempts per 15 minutes, 40 sign-ups an hour.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/student/signup` | `{ name, email, password }` | 201 `{ id, name, email }`; 409 if the email has an account |
+| POST | `/student/signin` | `{ email, password }` | `{ id, name, email }`; 401 if either is wrong |
+| POST | `/student/signout` | | `null` |
+| GET | `/student/me` | | `{ id, name, email }`, or `null` when signed out |
+| POST | `/student/password` | `{ currentPassword, newPassword }` | `null`; ends the student's other sessions |
+| DELETE | `/student/account` | `{ password }` | `null`; deletes the account and its progress |
+| GET | `/student/progress` | | `{ [courseId]: { done: lessonId[], last: lessonId \| null, at } }` (`at` in ms) |
+| PATCH | `/student/progress/:courseId` | `{ lessonId, done? }` | `null`; without `done` the lesson was only opened |
+| POST | `/student/progress/merge` | the same shape as `GET /student/progress` | The combined progress |
+
+New passwords need at least 8 characters and at most 72 bytes. A wrong current password answers 403 `WRONG_PASSWORD`. Merging adds finished lessons, never removes them, ignores ids that aren't lessons of the course, and can be repeated safely.
+
 ## Admin
 
 Every route needs an admin token.

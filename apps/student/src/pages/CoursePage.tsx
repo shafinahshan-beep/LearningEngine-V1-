@@ -3,10 +3,10 @@ import { Link, useParams } from "react-router"
 
 import { CourseStrip } from "../components/Strip"
 import { isMissing, LoadError, Loading, primaryButton, Tick } from "../components/ui"
+import { useProgress } from "../lib/account"
 import { api, LEVELS } from "../lib/api"
 import { resumeLesson } from "../lib/progress"
 import { length, lessons } from "../lib/time"
-import { useProgress } from "../lib/useProgress"
 import { NotFound } from "./NotFound"
 
 export function CoursePage() {

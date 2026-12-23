@@ -7,6 +7,7 @@ import { HttpError } from "../utils/httpError.js"
 import type { adminListQuery, publicListQuery } from "../validators/course.js"
 import type { z } from "zod"
 import { isBuildRunning } from "./generation.service.js"
+import { clearCourseProgress } from "./progress.service.js"
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const embedUrl = (videoId: string, start: number, end: number) =>
@@ -262,7 +263,7 @@ export async function deleteCourse(id: string) {
       await job?.remove()
     })
   }
-  await Promise.all([CourseModule.deleteMany({ courseId: id }), Lesson.deleteMany({ courseId: id }), clearLog(id)])
+  await Promise.all([CourseModule.deleteMany({ courseId: id }), Lesson.deleteMany({ courseId: id }), clearLog(id), clearCourseProgress(id)])
   await course.deleteOne()
   return { id, deleted: true }
 }

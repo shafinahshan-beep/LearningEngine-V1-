@@ -27,3 +27,13 @@ export const loginLimiter = rateLimit({
   skip: () => isTest,
   handler,
 })
+
+/** Student routes have their own counters, so learners can't use up the admin's sign-in tries or the public limit. */
+const studentLimit = (windowMs: number, limit: number, skipSuccessfulRequests = false) =>
+  rateLimit({ windowMs, limit, standardHeaders: "draft-8", legacyHeaders: false, skipSuccessfulRequests, skip: () => isTest, handler })
+
+export const studentLimiter = studentLimit(60_000, 120)
+/** Wrong passwords per IP. */
+export const studentPasswordLimiter = studentLimit(15 * 60_000, 10, true)
+/** New accounts per IP; roomy enough for a classroom behind one address. */
+export const studentSignUpLimiter = studentLimit(60 * 60_000, 40)
