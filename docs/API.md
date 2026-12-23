@@ -70,6 +70,12 @@ One lesson with its notes:
 
 `notes` is `null` for lessons built without captions (`sourceQuality: "metadata-only"`) or whose notes failed. `previousPosition`/`nextPosition` are `null` at the ends.
 
+`quiz` is a list of `{ question, choices: string[], answer, explanation }`, where `answer` is the index of the right choice. It is empty unless an admin approved the lesson's quiz. The answers are public: it is a self-check, not a test.
+
+### `GET /certificates/:code`
+
+The certificate behind a public link: `{ code, courseId, name, courseTitle, lessonSeconds, issuedAt, courseSlug }`. `lessonSeconds` is the length of every lesson; `courseSlug` is `null` when the course isn't published. 404 if there is none, or its owner deleted their account. Never cached.
+
 ## Auth
 
 ### `POST /auth/login`
@@ -79,6 +85,37 @@ Body `{ email, password }` → `{ token, expiresIn, admin { id, email, role } }`
 ### `GET /auth/me`
 
 The signed-in admin.
+
+## Student
+
+Learner accounts, used by the student site. Sign-up and sign-in set the `learning-session` cookie (`HttpOnly`, `SameSite=Lax`, 30 days, `Secure` in production); there is no token to handle. An admin token doesn't work here, and a student session doesn't work on admin routes. Changes sent from another site are refused with 403. Responses are never cached.
+
+Limits per IP: 120 requests a minute, 10 failed password attempts per 15 minutes, 10 requests that send an email per 15 minutes, 40 sign-ups an hour.
+
+| Method | Path | Body | Returns |
+|---|---|---|---|
+| POST | `/student/signup` | `{ name, email, password }` | 201 student; 409 if the email has an account |
+| POST | `/student/signin` | `{ email, password }` | Student; 401 if either is wrong |
+| POST | `/student/signout` | | `null` |
+| GET | `/student/me` | | Student, or `null` when signed out |
+| POST | `/student/password` | `{ currentPassword, newPassword }` | `null`; ends the student's other sessions |
+| POST | `/student/password/forgot` | `{ email }` | `null`, whether or not the address has an account |
+| POST | `/student/password/reset` | `{ token, password }` | Student; signs this browser in and every other one out |
+| POST | `/student/email` | `{ email, password }` | `null`; emails a link to the new address, which counts once it is opened |
+| POST | `/student/email/resend` | | `null`; a new link for the current address |
+| POST | `/student/email/confirm` | `{ token }` | `{ email }`; no session needed |
+| DELETE | `/student/account` | `{ password }` | `null`; deletes the account, its progress and its certificates |
+| GET | `/student/progress` | | `{ [courseId]: { done: lessonId[], last: lessonId \| null, at } }` (`at` in ms) |
+| PATCH | `/student/progress/:courseId` | `{ lessonId, done? }` | `null`; without `done` the lesson was only opened |
+| POST | `/student/progress/merge` | the same shape as `GET /student/progress` | The combined progress |
+| GET | `/student/certificates` | | The student's certificates, newest first |
+| POST | `/student/certificates/:courseId` | `{ name }` | The certificate; 409 `NOT_FINISHED` until every current lesson is finished. Asking again returns the first one unchanged |
+
+A student is `{ id, name, email, unconfirmed }`; `unconfirmed` means the site should ask them to confirm their address.
+
+Tokens come from the links in emails (`/reset-password#<token>`, `/confirm-email#<token>`). They work once: a reset for one hour, a confirmation for 7 days. A used, expired or unknown one answers 400 `LINK_INVALID`. An account gets at most three links of each kind an hour. In production without `SMTP_HOST`, the routes that send email answer 409 `EMAIL_OFF`.
+
+New passwords need at least 8 characters and at most 72 bytes. A wrong current password answers 403 `WRONG_PASSWORD`. Merging adds finished lessons, never removes them, ignores ids that aren't lessons of the course, and can be repeated safely.
 
 ## Admin
 
@@ -102,11 +139,24 @@ Body: `{ url, title?, category?, level?, language?, regenerate? }`. `url` is a Y
 
 ### `GET /admin/courses`
 
-Query: `page`, `limit`, `search`, `category`, `status` (`draft`, `published`, `unpublished`), `state` (a generation state). Includes drafts, with `status`, `source` and `generation`.
+Query: `page`, `limit`, `search`, `category`, `status` (`draft`, `published`, `unpublished`), `state` (a generation state). Includes drafts, with `status`, `source`, `generation`, and `learners` and `finished`: how many learners with an account opened the course, and how many of them finished every lesson.
 
 ### `GET /admin/courses/:id`
 
 Everything for the review screen: all course fields, `generation` (state, progress, stage, error, warnings, attempts), `videos[]` (with transcript status), `modules[]` each with full `lessons[]` (notes included), and `unassignedLessons[]`.
+
+### `GET /admin/courses/:id/insights`
+
+How far learners got. Works for unpublished courses too. Counts only, never names.
+
+```json
+{ "learners": 8, "finished": 2, "active": 3, "stopped": 3, "stoppedAfterDays": 14,
+  "lessons": [{ "id": "…", "position": 1, "title": "…", "finished": 7, "active": 0, "stopped": 1 }] }
+```
+
+- Only learners with an account count; progress kept in a signed-out browser never reaches the API.
+- Every learner is in one group: `finished` (all current lessons), `stopped` (unfinished, no activity for more than `stoppedAfterDays` days) or `active`.
+- A lesson's `active` and `stopped` count the learners whose Continue button leads to it. Its `finished` counts everyone who marked it as finished.
 
 ### `GET /admin/courses/:id/build-log`
 
@@ -133,6 +183,16 @@ Resumes a failed or stalled build from the first unfinished step; finished steps
 
 Writes one lesson's notes again. 202. 400 for a lesson without a transcript.
 
+### `POST /admin/courses/:id/quizzes`
+
+Has the AI write a quiz for every lesson that has a transcript and no quiz yet. Existing quizzes are never touched. 202 with `{ queued: 12 }`. 409 if there is nothing to write or the course is being built.
+
+### `POST /admin/courses/:id/lessons/:lessonId/quiz`
+
+Writes one lesson's quiz, replacing the one it has once the new one is ready. 202. 400 for a lesson without a transcript.
+
+In `GET /admin/courses/:id` each lesson has `quiz`, `quizApproved`, and `quizJob`: `queued` (waiting or being written), `failed`, or `idle`. A quiz the AI wrote is never approved by itself.
+
 ### `PATCH /admin/courses/:id`
 
 Any of: `title`, `slug`, `description`, `overview`, `targetAudience`, `level`, `language`, `category`, `thumbnailUrl`, `prerequisites[]`, `learningObjectives[]`. A slug already used by another course is a 409.
@@ -143,7 +203,7 @@ Any of: `title`, `description`, `learningObjectives[]`.
 
 ### `PATCH /admin/courses/:id/lessons/:lessonId`
 
-Any of: `title`, `summary`, `notes` (whole notes object, same shape as above), `startSeconds`, `endSeconds`. A new time range must end after it starts, stay inside the video, and not overlap another lesson of the same video (400 otherwise). Saving notes marks them written.
+Any of: `title`, `summary`, `notes` (whole notes object, same shape as above), `quiz` (the whole list, at most 10 questions with 2–6 different choices each), `quizApproved` (show it to learners), `startSeconds`, `endSeconds`. A new time range must end after it starts, stay inside the video, and not overlap another lesson of the same video (400 otherwise). Saving notes marks them written.
 
 ### `PATCH /admin/courses/:id/publish` and `/unpublish`
 

@@ -3,10 +3,11 @@ import { useEffect, useRef } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { KeyTerms, NotesView } from "../components/NotesView"
+import { Quiz } from "../components/Quiz"
 import { cx, isMissing, LoadError, Loading, primaryButton, quietButton, Tick } from "../components/ui"
+import { setDone, useProgress, visit } from "../lib/account"
 import { api, type Course } from "../lib/api"
 import { length } from "../lib/time"
-import { setDone, useProgress, visit } from "../lib/useProgress"
 import { NotFound } from "./NotFound"
 
 export function LessonPage() {
@@ -19,7 +20,7 @@ export function LessonPage() {
   const courseId = lesson?.course.id
   const lessonId = lesson?.id
   useEffect(() => {
-    if (courseId && lessonId) visit(courseId, lessonId)
+    if (courseId && lessonId) void visit(courseId, lessonId)
   }, [courseId, lessonId])
 
   if (isMissing(error)) return <NotFound what="lesson" />
@@ -29,7 +30,7 @@ export function LessonPage() {
   const done = new Set(progress[lesson.course.id]?.done)
   const isDone = done.has(lesson.id)
   const finish = () => {
-    setDone(lesson.course.id, lesson.id, true)
+    void setDone(lesson.course.id, lesson.id, true)
     void navigate(lesson.nextPosition ? `${courseUrl}/lessons/${lesson.nextPosition}` : courseUrl)
   }
 
@@ -61,7 +62,7 @@ export function LessonPage() {
         <article className="min-w-0 max-w-[68ch]">
           <p className="tabular text-muted">Lesson {lesson.position} of {lesson.course.lessonCount}, {length(lesson.durationSeconds)}</p>
           <h1 className="mt-1 text-3xl leading-tight font-bold sm:text-4xl">{lesson.title}</h1>
-          <button type="button" aria-pressed={isDone} aria-label="Mark as finished" onClick={() => setDone(lesson.course.id, lesson.id, !isDone)} className="mt-4 inline-flex items-center gap-2.5 font-bold hover:text-accent-strong">
+          <button type="button" aria-pressed={isDone} aria-label="Mark as finished" onClick={() => void setDone(lesson.course.id, lesson.id, !isDone)} className="mt-4 inline-flex items-center gap-2.5 font-bold hover:text-accent-strong">
             <Tick done={isDone} />
             {isDone ? "Finished" : "Mark as finished"}
           </button>
@@ -80,6 +81,8 @@ export function LessonPage() {
           </div>
 
           {lesson.notes && lesson.notes.keyTerms.length > 0 && <div className="mt-8 lg:hidden"><KeyTerms terms={lesson.notes.keyTerms} /></div>}
+
+          {lesson.quiz && lesson.quiz.length > 0 && <Quiz key={lesson.id} questions={lesson.quiz} />}
 
           <nav aria-label="Lesson" className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
             {lesson.previousPosition ? <Link to={`${courseUrl}/lessons/${lesson.previousPosition}`} className={quietButton}>Previous lesson</Link> : <Link to={courseUrl} className={quietButton}>Course overview</Link>}

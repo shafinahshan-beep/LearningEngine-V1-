@@ -7,6 +7,9 @@ import { HttpError } from "../utils/httpError.js"
 import type { adminListQuery, publicListQuery } from "../validators/course.js"
 import type { z } from "zod"
 import { isBuildRunning } from "./generation.service.js"
+import { learnerCounts } from "./insights.service.js"
+import { settleLostQuizJobs } from "./quiz.service.js"
+import { clearCourseProgress } from "./progress.service.js"
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
 const embedUrl = (videoId: string, start: number, end: number) =>
@@ -83,7 +86,7 @@ export async function getPublishedCourse(ref: string) {
   const course = await findPublished(ref)
   const [modules, lessons] = await Promise.all([
     CourseModule.find({ courseId: course._id }).sort({ position: 1 }).lean(),
-    Lesson.find({ courseId: course._id }).sort({ position: 1 }).select("-notes").lean(),
+    Lesson.find({ courseId: course._id }).sort({ position: 1 }).select("-notes -quiz").lean(),
   ])
   return {
     ...toCard(course),
@@ -135,6 +138,8 @@ export async function getPublishedLesson(ref: string, position: number) {
     embedUrl: embedUrl(lesson.videoId, lesson.startSeconds, lesson.endSeconds),
     watchUrl: `https://www.youtube.com/watch?v=${lesson.videoId}&t=${lesson.startSeconds}s`,
     notes: lesson.notesStatus === "written" ? lesson.notes : null,
+    /** Right answers included: the quiz is a self-check, graded in the browser. */
+    quiz: lesson.quizApproved ? lesson.quiz : [],
     sourceQuality: lesson.sourceQuality,
     previousPosition: lesson.position > 1 ? lesson.position - 1 : null,
     nextPosition: lesson.position < course.lessonCount ? lesson.position + 1 : null,
@@ -167,8 +172,9 @@ export async function listAll(q: z.infer<typeof adminListQuery>) {
       .lean(),
     Course.countDocuments(filter),
   ])
+  const learners = await learnerCounts(items.map((c) => c._id))
   return {
-    items: items.map((c) => ({ ...toCard(c), status: c.status, source: c.source, generation: c.generation, createdAt: c.createdAt, updatedAt: c.updatedAt })),
+    items: items.map((c) => ({ ...toCard(c), ...learners.get(String(c._id))!, status: c.status, source: c.source, generation: c.generation, createdAt: c.createdAt, updatedAt: c.updatedAt })),
     meta: pageMeta(q.page, q.limit, total),
   }
 }
@@ -177,11 +183,14 @@ export async function listAll(q: z.infer<typeof adminListQuery>) {
 export async function getForReview(id: string) {
   const course = await Course.findById(id).lean()
   if (!course) throw HttpError.notFound("Course not found")
-  const [modules, lessons, videos] = await Promise.all([
+  await settleLostQuizJobs(id)
+  const [modules, found, videos] = await Promise.all([
     CourseModule.find({ courseId: id }).sort({ position: 1 }).lean(),
     Lesson.find({ courseId: id }).sort({ position: 1 }).lean(),
     Video.find({ youtubeId: { $in: course.videoIds } }).select("youtubeId title durationSeconds thumbnailUrl transcript.status transcript.language").lean(),
   ])
+  // Lessons saved before quizzes existed don't have these fields.
+  const lessons = found.map((l) => ({ ...l, quiz: l.quiz ?? [], quizApproved: l.quizApproved ?? false, quizJob: l.quizJob ?? "idle" }))
   return {
     ...course,
     id: String(course._id),
@@ -210,7 +219,7 @@ export async function updateModule(id: string, moduleId: string, patch: Record<s
 }
 
 /** Edits a lesson. Time changes are checked: inside the video, and no overlap with other lessons of the same video. */
-export async function updateLesson(id: string, lessonId: string, patch: { startSeconds?: number; endSeconds?: number; notes?: unknown; [k: string]: unknown }) {
+export async function updateLesson(id: string, lessonId: string, patch: { startSeconds?: number; endSeconds?: number; notes?: unknown; quiz?: unknown[]; quizApproved?: boolean; [k: string]: unknown }) {
   const lesson = await Lesson.findOne({ _id: lessonId, courseId: id })
   if (!lesson) throw HttpError.notFound("Lesson not found")
 
@@ -231,6 +240,12 @@ export async function updateLesson(id: string, lessonId: string, patch: { startS
   }
   lesson.set(patch)
   if (patch.notes) lesson.notesStatus = "written"
+  // A quiz edited by hand wins over one the AI is still writing.
+  if (patch.quiz) lesson.quizJob = "idle"
+  if (!lesson.quiz.length) {
+    if (patch.quizApproved) throw HttpError.badRequest("This lesson has no quiz to show")
+    lesson.quizApproved = false
+  }
   await lesson.save()
   return lesson.toObject()
 }
@@ -262,7 +277,7 @@ export async function deleteCourse(id: string) {
       await job?.remove()
     })
   }
-  await Promise.all([CourseModule.deleteMany({ courseId: id }), Lesson.deleteMany({ courseId: id }), clearLog(id)])
+  await Promise.all([CourseModule.deleteMany({ courseId: id }), Lesson.deleteMany({ courseId: id }), clearLog(id), clearCourseProgress(id)])
   await course.deleteOne()
   return { id, deleted: true }
 }

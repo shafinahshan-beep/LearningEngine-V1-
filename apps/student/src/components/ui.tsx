@@ -7,6 +7,7 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 const BUTTON = "inline-flex items-center justify-center rounded-lg px-5 py-2.5 font-bold transition-colors"
 export const primaryButton = cx(BUTTON, "bg-accent text-white hover:bg-accent-strong")
 export const quietButton = cx(BUTTON, "bg-surface text-ink ring-1 ring-line hover:text-accent-strong hover:ring-accent-soft")
+export const textLink = "font-bold text-accent-strong underline-offset-4 hover:underline"
 
 export function Message({ title, children, action }: { title: string; children?: ReactNode; action?: ReactNode }) {
   return (

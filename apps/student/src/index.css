@@ -17,6 +17,7 @@
   --color-accent-wash: #f0ecfd;
   --color-todo: #d9d1f5;
   --color-marker: #ffd23f;
+  --color-problem: #b3261e;
   --font-display: "Bricolage Grotesque Variable", ui-sans-serif, system-ui, sans-serif;
   --font-sans: "Atkinson Hyperlegible", ui-sans-serif, system-ui, sans-serif;
 }
@@ -59,5 +60,22 @@
   padding-inline: 1rem;
   @variant sm {
     padding-inline: 2rem;
+  }
+}
+
+/* Only certificates are meant for paper: one landscape page, with the strip's colour kept. */
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+@media print {
+  html {
+    background: white;
+  }
+  .certificate {
+    min-height: 0;
+    height: 180mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
   }
 }

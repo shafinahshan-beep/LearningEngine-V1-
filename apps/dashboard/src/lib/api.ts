@@ -85,6 +85,9 @@ export type CourseRow = {
   status: CourseStatus
   source: { type: "video" | "playlist"; url: string; youtubeId: string }
   generation: Generation
+  /** Learners with an account who opened the course, and how many of them finished it. */
+  learners: number
+  finished: number
   createdAt: string
   updatedAt: string
 }
@@ -95,6 +98,8 @@ export type Notes = {
   keyTerms: { term: string; definition: string }[]
   takeaways: string[]
 }
+
+export type QuizQuestion = { question: string; choices: string[]; answer: number; explanation: string }
 
 export type Lesson = {
   _id: string
@@ -108,11 +113,14 @@ export type Lesson = {
   notes: Notes | null
   notesStatus: "pending" | "written" | "failed" | "skipped"
   sourceQuality: "transcript" | "metadata-only"
+  quiz: QuizQuestion[]
+  quizApproved: boolean
+  quizJob: "idle" | "queued" | "failed"
 }
 
 export type Module = { id: string; position: number; title: string; description: string; learningObjectives: string[]; lessons: Lesson[] }
 
-export type ReviewCourse = Omit<CourseRow, "createdAt" | "updatedAt"> & {
+export type ReviewCourse = Omit<CourseRow, "createdAt" | "updatedAt" | "learners" | "finished"> & {
   overview: string
   targetAudience: string
   prerequisites: string[]
@@ -120,6 +128,15 @@ export type ReviewCourse = Omit<CourseRow, "createdAt" | "updatedAt"> & {
   videos: { youtubeId: string; title: string; durationSeconds: number; thumbnailUrl: string; transcript?: { status: string; language?: string } }[]
   modules: Module[]
   unassignedLessons: Lesson[]
+}
+
+export type CourseInsights = {
+  learners: number
+  finished: number
+  active: number
+  stopped: number
+  stoppedAfterDays: number
+  lessons: { id: string; position: number; title: string; finished: number; active: number; stopped: number }[]
 }
 
 export type LogRow = { _id: string; step: string; label: string; state: "running" | "done" | "failed" | "interrupted"; detail: string; startedAt: string; finishedAt: string | null }

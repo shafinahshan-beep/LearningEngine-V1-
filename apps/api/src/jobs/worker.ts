@@ -6,6 +6,7 @@ import { logger } from "../utils/logger.js"
 import { buildCourse, type BuildDeps } from "./buildCourse.js"
 import { COURSE_QUEUE, queueConnection, type BuildJobData } from "./queue.js"
 import { BuildError } from "./errors.js"
+import { failQuiz, writeQuizJob } from "./writeQuizJob.js"
 import { setGeneration } from "./track.js"
 
 const GENERIC = "Something went wrong while building this course. Rebuild to try again; finished steps are kept."
@@ -24,9 +25,9 @@ export async function stopWorker(worker: Worker, ms = 10_000) {
   if (!(await Promise.race([graceful, timedOut]))) await worker.close(true)
 }
 
-/** Starts the worker that builds courses. One course at a time: the LLM is the bottleneck. */
+/** Starts the worker that builds courses and writes quizzes. One job at a time: the LLM is the bottleneck. */
 export function startCourseWorker(deps?: BuildDeps): Worker<BuildJobData> {
-  const worker = new Worker<BuildJobData>(COURSE_QUEUE, (job) => buildCourse(job.data.courseId, deps), {
+  const worker = new Worker<BuildJobData>(COURSE_QUEUE, async (job) => (job.data.lessonId ? writeQuizJob(job.data.lessonId, deps?.models) : buildCourse(job.data.courseId, deps)), {
     connection: queueConnection(),
     prefix: env.QUEUE_PREFIX,
     concurrency: 1,
@@ -40,6 +41,11 @@ export function startCourseWorker(deps?: BuildDeps): Worker<BuildJobData> {
   worker.on("failed", async (job: Job<BuildJobData> | undefined, err: Error) => {
     if (!job) return
     const final = err instanceof UnrecoverableError || err.name === "UnrecoverableError" || job.attemptsMade >= (job.opts.attempts ?? 1)
+    if (job.data.lessonId) {
+      logger.warn({ ...job.data, attempt: job.attemptsMade, final, err: err.message }, "Quiz failed")
+      if (final) await failQuiz(job.data.lessonId)
+      return
+    }
     logger.warn({ courseId: job.data.courseId, attempt: job.attemptsMade, final, err: err.message }, "Course build failed")
     if (final) {
       await setGeneration(job.data.courseId, {
@@ -52,7 +58,7 @@ export function startCourseWorker(deps?: BuildDeps): Worker<BuildJobData> {
       await setGeneration(job.data.courseId, { stage: `Retrying after an error (attempt ${job.attemptsMade + 1}): ${err.message.slice(0, 200)}` })
     }
   })
-  worker.on("completed", (job) => logger.info({ courseId: job.data.courseId, result: job.returnvalue }, "Course built"))
+  worker.on("completed", (job) => logger.info({ ...job.data, result: job.returnvalue }, job.data.lessonId ? "Quiz job finished" : "Course built"))
   worker.on("error", (err) => logger.error({ err: err.message }, "Course worker error"))
   return worker
 }

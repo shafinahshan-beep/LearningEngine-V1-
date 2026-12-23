@@ -53,3 +53,15 @@ export function recentCourses(p: Progress, limit: number): string[] {
     .slice(0, limit)
     .map(([id]) => id)
 }
+
+const ID = /^[a-f0-9]{24}$/i
+
+/** The part of saved progress the API accepts, so one damaged entry can't block the rest. */
+export function sendable(p: Progress): Progress {
+  const ids = new Set(recentCourses(p, Infinity).filter((id) => ID.test(id)).slice(0, 200))
+  return Object.fromEntries(
+    Object.entries(p)
+      .filter(([id]) => ids.has(id))
+      .map(([id, c]) => [id, { done: c.done.filter((d) => ID.test(d)).slice(0, 1000), last: c.last && ID.test(c.last) ? c.last : null, at: Math.max(0, c.at) }])
+  )
+}

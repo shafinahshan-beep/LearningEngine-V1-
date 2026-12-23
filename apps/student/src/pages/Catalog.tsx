@@ -4,10 +4,10 @@ import { Link, useSearchParams } from "react-router"
 
 import { CountStrip } from "../components/Strip"
 import { cx, LoadError, Loading, Message, quietButton } from "../components/ui"
+import { useProgress, useStudent } from "../lib/account"
 import { api, LEVELS, type CourseCard, type Level } from "../lib/api"
 import { recentCourses, resumeLesson } from "../lib/progress"
 import { length, lessons } from "../lib/time"
-import { useProgress } from "../lib/useProgress"
 
 const PAGE_SIZE = 12
 const control = "h-11 w-full rounded-lg bg-surface px-3 ring-1 ring-line focus:outline-none focus:ring-2 focus:ring-accent"
@@ -137,6 +137,7 @@ function CourseRow({ course }: { course: CourseCard }) {
 
 function ContinueLearning() {
   const progress = useProgress()
+  const student = useStudent()
   const queries = useQueries({
     queries: recentCourses(progress, 3).map((id) => ({ queryKey: ["course", id], queryFn: () => api.course(id) })),
   })
@@ -160,6 +161,11 @@ function ContinueLearning() {
           </li>
         ))}
       </ul>
+      {student === null && (
+        <p className="mt-3 text-muted">
+          Your progress is saved in this browser only. <Link to="/signup" className="font-bold text-accent-strong underline-offset-4 hover:underline">Create an account</Link> to keep it on all your devices.
+        </p>
+      )}
     </section>
   )
 }

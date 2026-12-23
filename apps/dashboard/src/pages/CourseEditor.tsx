@@ -4,7 +4,9 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router"
 
 import { CourseDetailsForm } from "../components/CourseDetailsForm"
 import { CutStrip } from "../components/CutStrip"
+import { LearnersPanel } from "../components/LearnersPanel"
 import { LessonPanel } from "../components/LessonPanel"
+import { QuizBar } from "../components/QuizBar"
 import { Badge, BuildBadge, Button, Input, Notice, PageHeader, Spinner, StatusBadge, cx } from "../components/ui"
 import { api, type Lesson, type Module, type ReviewCourse } from "../lib/api"
 import { clock, length } from "../lib/time"
@@ -14,6 +16,13 @@ function NotesBadge({ lesson }: { lesson: Lesson }) {
   if (lesson.notesStatus === "failed") return <Badge tone="bad">Notes failed</Badge>
   if (lesson.notesStatus === "pending") return <Badge>Notes pending</Badge>
   if (lesson.notesStatus === "skipped") return <Badge tone="warn">Little speech</Badge>
+  return null
+}
+
+function QuizBadge({ lesson }: { lesson: Lesson }) {
+  if (lesson.quizJob === "queued") return <Badge>Writing quiz</Badge>
+  if (lesson.quiz.length > 0) return lesson.quizApproved ? <Badge tone="ok">Quiz</Badge> : <Badge tone="warn">Quiz to review</Badge>
+  if (lesson.quizJob === "failed") return <Badge tone="bad">Quiz failed</Badge>
   return null
 }
 
@@ -98,8 +107,13 @@ function Actions({ course }: { course: ReviewCourse }) {
 export function CourseEditor() {
   const { id = "" } = useParams()
   const [params, setParams] = useSearchParams()
-  const tab = params.get("tab") === "details" ? "details" : "lessons"
-  const { data: course, error, isLoading } = useQuery({ queryKey: ["course", id], queryFn: () => api.get<ReviewCourse>(`/admin/courses/${id}`) })
+  const tab = ["learners", "details"].find((t) => t === params.get("tab")) ?? "lessons"
+  const { data: course, error, isLoading } = useQuery({
+    queryKey: ["course", id],
+    queryFn: () => api.get<ReviewCourse>(`/admin/courses/${id}`),
+    // Quizzes are written in the background; follow along until the last one is done.
+    refetchInterval: (q) => (q.state.data?.modules.some((m) => m.lessons.some((l) => l.quizJob === "queued")) ? 3000 : false),
+  })
 
   const lessons = useMemo(() => (course ? [...course.modules.flatMap((m) => m.lessons), ...course.unassignedLessons].sort((a, b) => a.position - b.position) : []), [course])
   const selectedId = params.get("lesson") ?? lessons[0]?._id
@@ -127,8 +141,8 @@ export function CourseEditor() {
   const multiVideo = course.videos.length > 1
   const setTab = (t: string) => {
     const next = new URLSearchParams(params)
-    if (t === "details") next.set("tab", "details")
-    else next.delete("tab")
+    if (t === "lessons") next.delete("tab")
+    else next.set("tab", t)
     setParams(next, { replace: true })
   }
 
@@ -152,7 +166,7 @@ export function CourseEditor() {
       )}
 
       <div className="mb-6 flex gap-1 border-b border-line" role="tablist">
-        {[["lessons", "Lessons"], ["details", "Course details"]].map(([key, label]) => (
+        {[["lessons", "Lessons"], ["learners", "Learners"], ["details", "Course details"]].map(([key, label]) => (
           <button
             key={key}
             role="tab"
@@ -167,6 +181,8 @@ export function CourseEditor() {
 
       {tab === "details" ? (
         <CourseDetailsForm course={course} />
+      ) : tab === "learners" ? (
+        <LearnersPanel courseId={course.id} published={course.status === "published"} />
       ) : lessons.length === 0 ? (
         <Notice tone="accent" title="No lessons yet">This course hasn't been built. <Link className="underline" to={`/courses/${id}/build`}>Open the build log</Link></Notice>
       ) : (
@@ -185,6 +201,8 @@ export function CourseEditor() {
               }))}
             />
           </section>
+
+          <QuizBar courseId={course.id} lessons={lessons} />
 
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="space-y-7">
@@ -209,6 +227,7 @@ export function CourseEditor() {
                                 <span>{length(l.endSeconds - l.startSeconds)}</span>
                                 {multiVideo && <span className="max-w-[14rem] truncate">{videoById.get(l.videoId)?.title}</span>}
                                 <NotesBadge lesson={l} />
+                                <QuizBadge lesson={l} />
                               </span>
                             </span>
                           </button>

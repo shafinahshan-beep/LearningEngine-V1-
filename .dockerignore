@@ -1,0 +1,13 @@
+**/node_modules
+**/dist
+**/coverage
+**/*.tsbuildinfo
+**/*.log
+# Secrets never go into an image; the running containers get them from deploy/.env.
+**/.env
+**/.env.*
+.git
+.github
+.claude
+deploy/backups
+docs

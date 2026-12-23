@@ -75,7 +75,7 @@ export function Courses() {
       ) : (
         <>
           <div className="overflow-x-auto rounded-xl bg-surface ring-1 ring-line">
-            <table className="w-full min-w-[40rem] text-left text-[15px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
+            <table className="w-full min-w-[52rem] text-left text-[15px] [&_td]:whitespace-nowrap [&_th]:whitespace-nowrap">
               <thead className="border-b border-line text-sm text-muted">
                 <tr>
                   <th className="px-5 py-3 font-bold">Course</th>
@@ -83,6 +83,8 @@ export function Courses() {
                   <th className="px-3 py-3 font-bold">Build</th>
                   <th className="px-3 py-3 text-right font-bold">Lessons</th>
                   <th className="px-3 py-3 text-right font-bold">Length</th>
+                  <th className="px-3 py-3 text-right font-bold">Learners</th>
+                  <th className="px-3 py-3 text-right font-bold">Finished</th>
                   <th className="px-5 py-3 text-right font-bold">Changed</th>
                 </tr>
               </thead>
@@ -103,6 +105,10 @@ export function Courses() {
                       <td className="px-3"><BuildBadge state={c.generation.state} progress={done ? undefined : c.generation.progress} /></td>
                       <td className="tabular px-3 text-right">{c.lessonCount || "–"}</td>
                       <td className="tabular px-3 text-right">{c.totalSeconds ? length(c.totalSeconds) : "–"}</td>
+                      <td className="tabular px-3 text-right">
+                        {c.learners ? <Link to={`/courses/${c.id}?tab=learners`} className="font-bold text-accent-strong hover:underline" aria-label={`${c.learners} learners in ${c.title}`}>{c.learners}</Link> : "–"}
+                      </td>
+                      <td className="tabular px-3 text-right">{c.learners ? c.finished : "–"}</td>
                       <td className="px-5 text-right text-sm text-muted">{ago(c.updatedAt)}</td>
                     </tr>
                   )

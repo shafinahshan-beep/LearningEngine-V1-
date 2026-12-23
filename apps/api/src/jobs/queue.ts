@@ -4,7 +4,8 @@ import { env } from "../config/env.js"
 import { QueueUnavailableError } from "./errors.js"
 
 export const COURSE_QUEUE = "course-generation"
-export type BuildJobData = { courseId: string }
+/** With a lessonId the job (named "quiz") writes that lesson's quiz; without one (named "build") it builds the course. */
+export type BuildJobData = { courseId: string; lessonId?: string }
 
 /** BullMQ wants plain connection options (it creates and manages its own connections). */
 export function queueConnection(): ConnectionOptions {

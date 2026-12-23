@@ -35,6 +35,11 @@ export function sliceLines(lines: string, fromSeconds: number, toSeconds: number
     .join("\n")
 }
 
+/** Below this much spoken text (music, silence, missing captions) anything written about a lesson would be made up. */
+const MIN_SPOKEN_CHARS = 300
+export const hasEnoughSpeech = (lines: string) =>
+  lines.replace(/^\[\d{2}:\d{2}:\d{2}\]\s*/gm, "").replace(/\s+/g, " ").trim().length >= MIN_SPOKEN_CHARS
+
 /** Seconds of the last line, roughly the spoken length of the transcript. */
 export function lastLineSeconds(lines: string): number {
   const last = lines.trimEnd().split("\n").at(-1)

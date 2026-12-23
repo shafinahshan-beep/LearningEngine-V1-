@@ -1,0 +1,114 @@
+# The whole platform on one server. Setup guide: docs/DEPLOY.md
+# Run from the repository root: docker compose -f deploy/compose.yml up -d --build
+#
+# The name keeps this apart from the development services (docker-compose.yml): own containers, own data.
+name: learning-engine-prod
+
+x-defaults: &defaults
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+x-api: &api
+  <<: *defaults
+  image: learning-engine-api
+  env_file: .env
+  # Shutting down waits for the current build step (up to 10 s).
+  stop_grace_period: 30s
+  # Lets OLLAMA_BASE_URL=http://host.docker.internal:11434 reach an Ollama running on the server itself.
+  extra_hosts: ["host.docker.internal:host-gateway"]
+  depends_on:
+    mongo: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+x-api-env: &api-env
+  NODE_ENV: production
+  PORT: "4000"
+  MONGODB_URI: mongodb://mongo:27017/course-service
+  REDIS_URL: redis://redis:6379
+  RUN_WORKER: "false"
+  # Caddy is the one proxy in front of the API.
+  TRUST_PROXY: "1"
+  # Both websites call the API on their own address, so no other origin needs access.
+  CORS_ORIGINS: ""
+  # Links in emails go to the learner site.
+  SITE_URL: ${SITE_URL:-https://${SITE_ADDRESS}}
+
+services:
+  web:
+    <<: *defaults
+    image: learning-engine-web
+    build: { context: .., target: web }
+    # The only service reachable from outside.
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?set SITE_ADDRESS in deploy/.env}
+      ADMIN_ADDRESS: ${ADMIN_ADDRESS:?set ADMIN_ADDRESS in deploy/.env}
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on: [api]
+
+  api:
+    <<: *api
+    build: { context: .., target: api }
+    environment: *api-env
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:4000/api/v1/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      start_period: 20s
+
+  # Builds courses, one at a time.
+  worker:
+    <<: *api
+    build: { context: .., target: api }
+    environment: *api-env
+    command: ["node", "dist/worker.js"]
+
+  mongo:
+    <<: *defaults
+    image: mongo:8
+    # Without a limit MongoDB takes half the server's memory for its cache.
+    command: ["--wiredTigerCacheSizeGB", "0.5"]
+    volumes: [mongo-data:/data/db]
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 15s
+      timeout: 10s
+      start_period: 20s
+
+  redis:
+    <<: *defaults
+    image: redis:8-alpine
+    # Waiting course builds must survive a restart and never be thrown away to free memory.
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 15s
+      timeout: 5s
+
+  # One database backup when it starts, then one a day, in deploy/backups.
+  backup:
+    <<: *defaults
+    image: mongo:8
+    entrypoint: ["bash", "/scripts/backup.sh", "daily"]
+    init: true
+    environment:
+      BACKUP_KEEP_DAYS: ${BACKUP_KEEP_DAYS:-14}
+    volumes:
+      - ./backup.sh:/scripts/backup.sh:ro
+      - ./restore.sh:/scripts/restore.sh:ro
+      - ./backups:/backups
+    depends_on:
+      mongo: { condition: service_healthy }
+
+volumes:
+  mongo-data:
+  redis-data:
+  caddy-data:
+  caddy-config:

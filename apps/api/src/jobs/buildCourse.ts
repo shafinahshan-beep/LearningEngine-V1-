@@ -22,7 +22,7 @@ import { writeLesson } from "../services/writing/writeLesson.js"
 import { logger } from "../utils/logger.js"
 import { slugify } from "../utils/slug.js"
 import { clock } from "../utils/time.js"
-import { sliceLines } from "../utils/transcriptLines.js"
+import { hasEnoughSpeech, sliceLines } from "../utils/transcriptLines.js"
 import { BuildError } from "./errors.js"
 import { logStep, setGeneration, step } from "./track.js"
 
@@ -33,10 +33,6 @@ export type BuildDeps = {
 }
 
 const defaultDeps: BuildDeps = { fetchSource: fetchYouTubeSource }
-
-/** Below this much spoken text a lesson gets no notes. */
-const MIN_SPOKEN_CHARS = 300
-const spokenChars = (lines: string) => lines.replace(/^\[\d{2}:\d{2}:\d{2}\]\s*/gm, "").replace(/\s+/g, " ").trim().length
 
 const NO_CAPTIONS = "None of these videos have captions, so there is nothing to build lessons from. Upload a transcript for at least one video, then rebuild."
 
@@ -214,7 +210,7 @@ export async function buildCourse(courseId: string, deps: BuildDeps = defaultDep
       await step(courseId, key, label, async () => {
         const lines = sliceLines(await linesFor(lesson.videoId), lesson.startSeconds, lesson.endSeconds)
         // Almost no speech in this stretch (music, silence, missing captions): notes would be made up.
-        if (spokenChars(lines) < MIN_SPOKEN_CHARS) {
+        if (!hasEnoughSpeech(lines)) {
           await Lesson.updateOne({ _id: lesson._id }, { $set: { notesStatus: "skipped" } })
           return { title: lesson.title, sections: 0, model: "none (too little speech)" }
         }

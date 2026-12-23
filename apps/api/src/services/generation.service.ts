@@ -5,6 +5,7 @@ import { withQueue } from "../jobs/queue.js"
 import { clearLog, setGeneration } from "../jobs/track.js"
 import { Course, CourseModule, GenerationLog, Lesson, COURSE_LEVELS } from "../models/index.js"
 import { HttpError } from "../utils/httpError.js"
+import { clearCourseProgress } from "./progress.service.js"
 import { parseYouTubeUrl, playlistUrl, watchUrl } from "../utils/youtubeUrl.js"
 
 export type GenerateInput = {
@@ -81,7 +82,7 @@ export async function startGeneration(input: GenerateInput) {
     const id = existing.id as string
     if (!input.regenerate || (await isBuildRunning(id))) return existingResult(existing)
     if (existing.status === "published") throw HttpError.conflict("Unpublish this course before regenerating it")
-    await Promise.all([clearLog(id), Lesson.deleteMany({ courseId: id }), CourseModule.deleteMany({ courseId: id })])
+    await Promise.all([clearLog(id), Lesson.deleteMany({ courseId: id }), CourseModule.deleteMany({ courseId: id }), clearCourseProgress(id)])
     await Course.updateOne(
       { _id: id },
       {

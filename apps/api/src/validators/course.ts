@@ -83,11 +83,27 @@ const notesBody = z.object({
   takeaways: z.array(text(400).min(1)).max(10),
 })
 
+const quizBody = z
+  .array(
+    z
+      .object({
+        question: text(300).min(1),
+        choices: z.array(text(200).min(1)).min(2).max(6),
+        answer: z.number().int().min(0),
+        explanation: text(600),
+      })
+      .refine((q) => q.answer < q.choices.length, { path: ["answer"], message: "Pick one of the choices as the right answer" })
+      .refine((q) => new Set(q.choices.map((c) => c.toLowerCase())).size === q.choices.length, { path: ["choices"], message: "Every choice must be different" })
+  )
+  .max(10)
+
 export const updateLessonBody = z
   .object({
     title: text(200).min(1),
     summary: text(1000),
     notes: notesBody,
+    quiz: quizBody,
+    quizApproved: z.boolean(),
     startSeconds: z.number().int().min(0),
     endSeconds: z.number().int().min(1),
   })

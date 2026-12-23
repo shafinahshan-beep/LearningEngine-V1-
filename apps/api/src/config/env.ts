@@ -1,6 +1,8 @@
 import "dotenv/config"
 import { z } from "zod"
 
+const optional = z.string().optional().transform((v) => v || undefined)
+
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   PORT: z.coerce.number().int().positive().default(4000),
@@ -54,6 +56,21 @@ const schema = z.object({
   TRANSCRIPT_TIMEOUT_MS: z.coerce.number().int().min(5000).default(60_000),
   /** Redis key prefix for the job queue (tests use their own). */
   QUEUE_PREFIX: z.string().default("bull"),
+
+  /** Address of the student website, for the links in emails. Never taken from the request, which could be forged. */
+  SITE_URL: z.url({ protocol: /^https?$/ }).default("http://localhost:5174").transform((v) => v.replace(/\/+$/, "")),
+  /** Mail server for password resets. Empty: no email in production, emails in the log in development. */
+  SMTP_HOST: optional,
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: optional,
+  SMTP_PASSWORD: optional,
+  MAIL_FROM: optional,
+}).refine((e) => !e.SMTP_HOST || e.MAIL_FROM, {
+  path: ["MAIL_FROM"],
+  message: "Set the sender address, e.g. Learning Engine <no-reply@example.com>",
+}).refine((e) => e.NODE_ENV !== "production" || !e.JWT_SECRET.startsWith("change-me"), {
+  path: ["JWT_SECRET"],
+  message: "JWT_SECRET is still the example value; anyone could sign in as admin with it",
 })
 
 export type Env = z.infer<typeof schema>
