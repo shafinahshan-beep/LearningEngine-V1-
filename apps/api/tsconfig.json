@@ -12,7 +12,7 @@
     "isolatedModules": true,
     "verbatimModuleSyntax": true,
     "outDir": "dist",
-    "rootDir": ".",
+    "customConditions": ["source"],
     "types": ["node"]
   },
   "include": ["src", "tests", "vitest.config.ts"]

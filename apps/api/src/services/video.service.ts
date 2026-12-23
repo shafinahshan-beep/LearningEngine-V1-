@@ -1,9 +1,9 @@
+import { normalizeManualTranscript, type TranscriptProvider, type VideoMeta } from "@learning-engine/course-generator"
+
 import { Video, type VideoDoc } from "../models/index.js"
 import { env } from "../config/env.js"
-import { fetchTranscript, type TranscriptProvider } from "../providers/transcript/index.js"
-import type { VideoMeta } from "../providers/youtube/youtubeApi.js"
+import { fetchTranscript } from "../generator.js"
 import { HttpError } from "../utils/httpError.js"
-import { normalizeManualTranscript } from "../utils/transcriptLines.js"
 
 /** Saves (or refreshes) metadata for these videos. Transcripts are left untouched. */
 export async function upsertVideos(metas: VideoMeta[]) {

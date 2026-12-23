@@ -4,20 +4,22 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/server.ts",
+    "dev": "tsx watch --conditions=source src/server.ts",
     "build": "tsc -p tsconfig.build.json",
     "start": "node dist/server.js",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
-    "seed:admin": "tsx src/scripts/seedAdmin.ts",
-    "inspect:source": "tsx src/scripts/inspectSource.ts",
-    "plan:source": "tsx src/scripts/planSource.ts",
-    "worker": "tsx src/worker.ts",
+    "seed:admin": "tsx --conditions=source src/scripts/seedAdmin.ts",
+    "inspect:source": "tsx --conditions=source src/scripts/inspectSource.ts",
+    "plan:source": "tsx --conditions=source src/scripts/planSource.ts",
+    "worker": "tsx --conditions=source src/worker.ts",
     "worker:prod": "node dist/worker.js",
-    "build:course": "tsx src/scripts/buildCourse.ts"
+    "build:course": "tsx --conditions=source src/scripts/buildCourse.ts",
+    "generate:json": "tsx --conditions=source src/scripts/generateJson.ts"
   },
   "dependencies": {
+    "@learning-engine/course-generator": "*",
     "bcryptjs": "^3.0.3",
     "bullmq": "^6.9.0",
     "cors": "^2.8.6",
@@ -31,7 +33,6 @@
     "nodemailer": "^11.1.0",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
-    "youtubei.js": "^18.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

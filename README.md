@@ -22,6 +22,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 12 | Learner insights in the dashboard: who starts, who finishes, where they stop | ✅ Done (checked in the browser with example learners) |
 | 13 | Lesson quizzes: written by the AI, approved by an admin, answered by learners | ✅ Done (all 19 lessons of a copy of the real course, with local qwen3.5:9b) |
 | 14 | Certificates for learners who finish a course, with a public link to check them | ✅ Done (checked in the browser and as a PDF on a copy of the real course) |
+| 15 | The course generator as its own package: a course as JSON, without the server or databases | ✅ Done (real videos with local qwen3.5:9b, and a build interrupted and resumed) |
 
 ## Layout
 
@@ -34,18 +35,26 @@ apps/
       models/             Admin, Video, Course, CourseModule, Lesson, GenerationLog
       middleware/         auth (JWT + role), validation, errors, rate limits
       routes/ controllers/ services/ validators/
-      providers/youtube/  YouTube Data API client (metadata, playlists, chapters, limits)
-      providers/transcript/  caption providers: youtube (free), supadata (paid fallback)
-      utils/              URL parsing, durations, chapters, transcript lines, SRT/VTT
-      providers/llm/      LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
-      services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
-      services/writing/   lesson notes and course details
+      generator.ts        the course generator's settings, from the environment
+      utils/              logging, slugs, HTTP errors and responses
       services/generation.service.ts  start / rebuild / status of course builds
       jobs/               BullMQ queue, worker and the build pipeline (buildCourse.ts)
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
+packages/
+  course-generator/       course generation without a server or database; apps/api runs the same steps
+    src/
+      CourseGenerator.ts  generate({ url }): a whole course as JSON, all in memory
+      youtube/            YouTube Data API client (metadata, playlists, chapters, limits)
+      transcript/         caption providers: youtube (free), supadata (paid fallback)
+      llm/                LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
+      planning/           lesson planning: windows, plan repair, chapter fallback, modules
+      writing/            lesson notes, quizzes and course details
+      rules.ts            which lessons get notes, and the warnings on a finished course
+      utils/              YouTube links, durations, chapters, transcript lines, SRT/VTT
+    tests/                Vitest, no database needed; fakes.ts is shared with the API's tests
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development
 Dockerfile                production images: the API and worker, and Caddy with both websites
 deploy/                   production setup: compose file, Caddy config, backup and restore
@@ -105,6 +114,16 @@ Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,
 **Quizzes** are not part of a build. An admin asks for them in the course editor, for the whole course or one lesson, and the same worker writes them one at a time (course builds go first). Each quiz has 3–5 questions written only from that lesson's transcript.
 
 The worker runs inside the API process by default (`RUN_WORKER=true`). In production, set `RUN_WORKER=false` and run `npm run worker` separately.
+
+## A course without the server
+
+```
+npm run generate:json -- "<youtube url>" --out course.json
+```
+
+This makes a complete course and saves it as a JSON file. It uses the YouTube, captions and AI settings in `apps/api/.env`, but not MongoDB, Redis or the API, and nothing is added to the dashboard. `--title "..."` and `--level beginner` keep your own title and level. Nothing is saved until the end, so a run that is stopped starts over; for very long sources, build in the dashboard, which can resume.
+
+To use the generator in your own code, see [packages/course-generator/README.md](packages/course-generator/README.md).
 
 ## Dashboard
 
@@ -188,10 +207,11 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 | `npm run dev:api` | API with reload |
 | `npm test` | Tests (needs `npm run services:up`; uses the `course-service-test` database) |
 | `npm run typecheck` | TypeScript check |
-| `npm run build` | Build the API and both websites into their `dist` folders |
+| `npm run build` | Build the course generator, the API and both websites into their `dist` folders |
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
 | `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
 | `npm run build:course -- "<url>" [--regenerate]` | Build a course end to end through the real queue, printing the build log live |
+| `npm run generate:json -- "<url>" [--out course.json]` | Make a course and save it as a JSON file, without the server or databases |
 | `npm run worker -w apps/api` | Run the course worker on its own |
 | `npm run seed:admin` | Create the admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`-- --reset-password` to change it) |
 

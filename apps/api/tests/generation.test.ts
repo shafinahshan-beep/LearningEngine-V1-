@@ -1,12 +1,11 @@
 import type { Worker } from "bullmq"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { fakeCaptions, fakeLlm, fakeSource, fakeVideo, resetModelHealth } from "@learning-engine/course-generator/testing"
 
 import { courseQueue, closeQueue } from "../src/jobs/queue.js"
-import { resetModelHealth } from "../src/providers/llm/index.js"
 import { startCourseWorker } from "../src/jobs/worker.js"
 import { Course } from "../src/models/index.js"
 import { buildStatus, rebuild, startGeneration } from "../src/services/generation.service.js"
-import { fakeCaptions, fakeLlm, fakeSource, fakeVideo } from "./fakes.js"
 import { useTestDb } from "./helpers.js"
 
 const until = async (check: () => Promise<boolean>, ms = 20_000) => {

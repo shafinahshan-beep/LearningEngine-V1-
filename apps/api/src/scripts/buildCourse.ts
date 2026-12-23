@@ -3,12 +3,13 @@
  *   npm run build:course -- "<youtube url>" [--regenerate]
  * The course is saved as a draft (nothing is published).
  */
+import { clock } from "@learning-engine/course-generator"
+
 import { connectMongo, disconnectMongo } from "../db/mongo.js"
 import { closeQueue } from "../jobs/queue.js"
 import { startCourseWorker } from "../jobs/worker.js"
 import { Course, CourseModule, Lesson } from "../models/index.js"
 import { buildStatus, startGeneration } from "../services/generation.service.js"
-import { clock } from "../utils/time.js"
 
 const url = process.argv.slice(2).find((a) => !a.startsWith("--"))
 if (!url) throw new Error('Usage: npm run build:course -- "<youtube url>" [--regenerate]')
