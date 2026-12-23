@@ -96,7 +96,7 @@ Courses built before these lengths keep their lessons until they are rebuilt.
 
 ## How a lesson is played
 
-Learners see each lesson as a separate video, with its own title, length and timeline from 0:00 to its end, where it stops and offers the next one. No video is downloaded or cut: `packages/lesson-player` streams that part from YouTube with YouTube's own controls turned off, since their timeline shows the full video. YouTube still shows its logo, and for a moment the full video's title, which links to it.
+Learners see each lesson as a separate video, with its own title, length and timeline from 0:00 to its end, where it stops and offers the next one. No video is downloaded or cut: `packages/lesson-player` streams that part from YouTube with YouTube's own controls turned off, since their timeline shows the full video. For the first few seconds, and usually while paused, YouTube still shows its logo, the full video's title (a link to it) and "More videos"; an embedded player can't turn those off.
 
 The player loads YouTube's IFrame API, so a `Content-Security-Policy` needs `script-src https://www.youtube.com` and `frame-src https://www.youtube-nocookie.com` (`deploy/Caddyfile` has both).
 
