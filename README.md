@@ -50,6 +50,7 @@ packages/
       llm/                LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
       planning/           lesson planning: windows, plan repair, chapter fallback, modules
       writing/            lesson notes, quizzes and course details
+      rules.ts            which lessons get notes, and the warnings on a finished course
       utils/              YouTube links, durations, chapters, transcript lines, SRT/VTT
     tests/                Vitest, no database needed; fakes.ts is shared with the API's tests
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development

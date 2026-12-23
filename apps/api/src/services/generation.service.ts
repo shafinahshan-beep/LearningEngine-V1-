@@ -1,5 +1,5 @@
 import { Types } from "mongoose"
-import { parseYouTubeUrl, playlistUrl, watchUrl } from "@learning-engine/course-generator"
+import { canHaveNotes, parseYouTubeUrl, playlistUrl, watchUrl } from "@learning-engine/course-generator"
 
 import { QueueUnavailableError } from "../jobs/errors.js"
 import { withQueue } from "../jobs/queue.js"
@@ -140,7 +140,7 @@ export async function rebuild(courseId: string) {
 export async function rewriteLesson(courseId: string, lessonId: string) {
   const lesson = await Lesson.findOne({ _id: lessonId, courseId })
   if (!lesson) throw HttpError.notFound("Lesson not found")
-  if (lesson.sourceQuality === "metadata-only") throw HttpError.badRequest("This lesson has no transcript to write notes from")
+  if (!canHaveNotes(lesson)) throw HttpError.badRequest("This lesson has no transcript to write notes from")
   if (await isBuildRunning(courseId)) throw HttpError.conflict("This course is being built right now; try again when the build finishes")
   await Lesson.updateOne({ _id: lessonId }, { $set: { notesStatus: "pending" } })
   await GenerationLog.deleteMany({ courseId, step: `lesson:${lesson.position}` })

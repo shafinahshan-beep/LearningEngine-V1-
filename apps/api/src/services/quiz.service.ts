@@ -1,3 +1,5 @@
+import { canHaveNotes } from "@learning-engine/course-generator"
+
 import { withQueue } from "../jobs/queue.js"
 import { Course, Lesson } from "../models/index.js"
 import { HttpError } from "../utils/httpError.js"
@@ -55,7 +57,7 @@ export async function writeQuizAgain(courseId: string, lessonId: string) {
   await checkCourse(courseId)
   const lesson = await Lesson.findOne({ _id: lessonId, courseId }).select("sourceQuality").lean()
   if (!lesson) throw HttpError.notFound("Lesson not found")
-  if (lesson.sourceQuality === "metadata-only") throw HttpError.badRequest("This lesson has no transcript to write a quiz from")
+  if (!canHaveNotes(lesson)) throw HttpError.badRequest("This lesson has no transcript to write a quiz from")
   return enqueue(courseId, [lessonId])
 }
 

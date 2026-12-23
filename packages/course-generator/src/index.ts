@@ -10,6 +10,7 @@ export { planVideo, type PlanStats, type VideoPlan } from "./planning/planVideo.
 export { assertTiles } from "./planning/repair.js"
 export { LESSON } from "./planning/rules.js"
 export type { PlannedLesson, PlanVideo } from "./planning/types.js"
+export { canHaveNotes, courseWarnings, hasEnoughSpeech, moduleSharesCourseTitle } from "./rules.js"
 export {
   fetchTranscript,
   TranscriptProviderError,
@@ -24,7 +25,6 @@ export { parseChapters, type Chapter } from "./utils/chapters.js"
 export { clock, parseIsoDuration, parseTimestamp } from "./utils/time.js"
 export {
   chunksToLines,
-  hasEnoughSpeech,
   lastLineSeconds,
   lineSeconds,
   normalizeManualTranscript,

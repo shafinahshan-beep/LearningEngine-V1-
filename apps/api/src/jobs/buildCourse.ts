@@ -8,10 +8,13 @@
 import { UnrecoverableError } from "bullmq"
 import { Types } from "mongoose"
 import {
+  canHaveNotes,
   clock,
+  courseWarnings,
   hasEnoughSpeech,
   LlmError,
   mapLimit,
+  moduleSharesCourseTitle,
   sliceLines,
   SourceError,
   type LlmModel,
@@ -159,7 +162,7 @@ export async function buildCourse(courseId: string, deps: BuildDeps = defaultDep
           ...l,
           courseId,
           position: i + 1,
-          notesStatus: l.sourceQuality === "metadata-only" ? "skipped" : "pending",
+          notesStatus: canHaveNotes(l) ? "pending" : "skipped",
         }))
       )
       return all.length
@@ -275,8 +278,7 @@ export async function buildCourse(courseId: string, deps: BuildDeps = defaultDep
           },
         }
       )
-      // A one-module course names its module after the course; keep it in step with the new title.
-      if (!titleProvided && modules.length === 1 && modules[0]!.title === meta.title) {
+      if (!titleProvided && moduleSharesCourseTitle(modules, meta.title)) {
         await CourseModule.updateOne({ _id: modules[0]!._id }, { $set: { title: d.title } })
       }
       return { model: result.model }
@@ -291,12 +293,12 @@ export async function buildCourse(courseId: string, deps: BuildDeps = defaultDep
     Lesson.countDocuments({ courseId, notesStatus: "skipped", sourceQuality: "transcript" }),
   ])
   const noCaptions = meta.videos.filter((v) => !hasTranscript.get(v.youtubeId)).length
-  const warnings = [
-    noCaptions ? `${noCaptions} video${noCaptions === 1 ? " has" : "s have"} no captions; their lessons follow chapters only and have no notes.` : "",
-    failedNotes ? `${failedNotes} lesson${failedNotes === 1 ? " has" : "s have"} no notes because the AI failed. Rebuild to retry them.` : "",
-    quietLessons ? `${quietLessons} lesson${quietLessons === 1 ? " has" : "s have"} too little speech for notes (music or silence?). Check ${quietLessons === 1 ? "it" : "them"}, or write notes by hand.` : "",
-    meta.skipped ? `${meta.skipped} private, deleted or live video${meta.skipped === 1 ? " was" : "s were"} left out.` : "",
-  ].filter(Boolean)
+  const warnings = courseWarnings({
+    videosWithoutCaptions: noCaptions,
+    lessonsFailed: failedNotes,
+    lessonsTooQuiet: quietLessons,
+    videosLeftOut: meta.skipped,
+  })
   await Course.updateOne(
     { _id: courseId },
     {
