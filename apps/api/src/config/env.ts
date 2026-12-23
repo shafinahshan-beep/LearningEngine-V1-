@@ -18,6 +18,14 @@ const schema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   JWT_EXPIRES_IN: z.string().default("12h"),
   YOUTUBE_API_KEY: z.string().optional(),
+  /** Transcript providers to try, in order. Known: youtube (free), supadata (paid key). */
+  TRANSCRIPT_PROVIDERS: z
+    .string()
+    .default("youtube")
+    .transform((v) => v.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)),
+  /** Preferred caption language (e.g. "en"). Empty: the video's spoken language. */
+  TRANSCRIPT_LANGUAGE: z.string().optional().transform((v) => v || undefined),
+  SUPADATA_API_KEY: z.string().optional(),
 })
 
 export type Env = z.infer<typeof schema>

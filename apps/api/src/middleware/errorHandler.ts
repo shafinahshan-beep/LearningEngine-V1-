@@ -25,6 +25,9 @@ export function errorHandler(err: unknown, req: Request, res: Response, _next: N
   if (typeof err === "object" && err && "code" in err && err.code === 11000) {
     return fail(res, 409, "CONFLICT", "A record with these values already exists")
   }
+  if (typeof err === "object" && err && "type" in err && err.type === "entity.too.large") {
+    return fail(res, 413, "PAYLOAD_TOO_LARGE", "Request body is too large")
+  }
   // Malformed JSON body from express.json()
   if (typeof err === "object" && err && "type" in err && err.type === "entity.parse.failed") {
     return fail(res, 400, "BAD_REQUEST", "Malformed JSON body")
