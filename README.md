@@ -22,6 +22,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 12 | Learner insights in the dashboard: who starts, who finishes, where they stop | ✅ Done (checked in the browser with example learners) |
 | 13 | Lesson quizzes: written by the AI, approved by an admin, answered by learners | ✅ Done (all 19 lessons of a copy of the real course, with local qwen3.5:9b) |
 | 14 | Certificates for learners who finish a course, with a public link to check them | ✅ Done (checked in the browser and as a PDF on a copy of the real course) |
+| 15 | The course generator as its own package: a course as JSON, without the server or databases | ✅ Done (real videos with local qwen3.5:9b, and a build interrupted and resumed) |
 
 ## Layout
 
@@ -114,6 +115,16 @@ Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,
 
 The worker runs inside the API process by default (`RUN_WORKER=true`). In production, set `RUN_WORKER=false` and run `npm run worker` separately.
 
+## A course without the server
+
+```
+npm run generate:json -- "<youtube url>" --out course.json
+```
+
+This makes a complete course and saves it as a JSON file. It uses the YouTube, captions and AI settings in `apps/api/.env`, but not MongoDB, Redis or the API, and nothing is added to the dashboard. `--title "..."` and `--level beginner` keep your own title and level. Nothing is saved until the end, so a run that is stopped starts over; for very long sources, build in the dashboard, which can resume.
+
+To use the generator in your own code, see [packages/course-generator/README.md](packages/course-generator/README.md).
+
 ## Dashboard
 
 `apps/dashboard` is the admin app (React, Vite, TypeScript, Tailwind, React Router, TanStack Query).
@@ -200,6 +211,7 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
 | `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
 | `npm run build:course -- "<url>" [--regenerate]` | Build a course end to end through the real queue, printing the build log live |
+| `npm run generate:json -- "<url>" [--out course.json]` | Make a course and save it as a JSON file, without the server or databases |
 | `npm run worker -w apps/api` | Run the course worker on its own |
 | `npm run seed:admin` | Create the admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`-- --reset-password` to change it) |
 

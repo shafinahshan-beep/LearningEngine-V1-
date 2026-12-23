@@ -8,3 +8,5 @@ coverage/
 .DS_Store
 *.tsbuildinfo
 deploy/backups/
+# What `npm run generate:json` saves by default
+/course.json

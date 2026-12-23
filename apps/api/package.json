@@ -15,7 +15,8 @@
     "plan:source": "tsx --conditions=source src/scripts/planSource.ts",
     "worker": "tsx --conditions=source src/worker.ts",
     "worker:prod": "node dist/worker.js",
-    "build:course": "tsx --conditions=source src/scripts/buildCourse.ts"
+    "build:course": "tsx --conditions=source src/scripts/buildCourse.ts",
+    "generate:json": "tsx --conditions=source src/scripts/generateJson.ts"
   },
   "dependencies": {
     "@learning-engine/course-generator": "*",
