@@ -12,6 +12,8 @@ const generationLogSchema = new Schema({
   detail: { type: String, default: "" },
   startedAt: { type: Date, default: Date.now },
   finishedAt: { type: Date, default: null },
+  /** A finished step's small result, so a resumed build can reuse it instead of redoing the work. */
+  result: { type: Schema.Types.Mixed, default: null },
 })
 
 generationLogSchema.index({ courseId: 1, step: 1 }, { unique: true })

@@ -12,10 +12,14 @@
     "test:watch": "vitest",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
     "inspect:source": "tsx src/scripts/inspectSource.ts",
-    "plan:source": "tsx src/scripts/planSource.ts"
+    "plan:source": "tsx src/scripts/planSource.ts",
+    "worker": "tsx src/worker.ts",
+    "worker:prod": "node dist/worker.js",
+    "build:course": "tsx src/scripts/buildCourse.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
+    "bullmq": "^6.9.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",

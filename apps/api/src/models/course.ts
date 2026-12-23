@@ -44,6 +44,16 @@ const courseSchema = new Schema(
       progress: { type: Number, default: 0, min: 0, max: 100 },
       stage: { type: String, default: "" },
       error: { type: String, default: null },
+      /** How many times a build was started (used to give every build a fresh queue job id). */
+      attempts: { type: Number, default: 0 },
+      /** The admin gave a title, so generation must not replace it. */
+      titleProvided: { type: Boolean, default: false },
+      /** The admin chose the level, so generation must not replace it. */
+      levelProvided: { type: Boolean, default: false },
+      startedAt: { type: Date, default: null },
+      finishedAt: { type: Date, default: null },
+      /** Things the admin should know about a finished build (videos without captions, lessons without notes...). */
+      warnings: { type: [String], default: [] },
     },
     publishedAt: { type: Date, default: null },
   },

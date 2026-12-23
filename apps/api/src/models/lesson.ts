@@ -1,6 +1,7 @@
 import { model, Schema, type InferSchemaType } from "mongoose"
 
-export const NOTES_STATUSES = ["pending", "written", "failed"] as const
+/** "skipped": no transcript for this lesson, so no notes are written (nothing would be invented). */
+export const NOTES_STATUSES = ["pending", "written", "failed", "skipped"] as const
 export const SOURCE_QUALITIES = ["transcript", "metadata-only"] as const
 
 const notesSchema = new Schema(
