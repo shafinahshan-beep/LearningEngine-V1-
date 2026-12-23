@@ -17,6 +17,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 7 | Hardening | ✅ Done (failure drills run against the real stack) |
 | 8 | Student website | ✅ Done (checked in the browser on a copy of the real course) |
 | 9 | Student accounts | ✅ Done (checked in the browser on a copy of the real course) |
+| 10 | Ready to go online: production setup, HTTPS, backups, CI | ✅ Done (full setup run locally on a copy of the real course; not yet on a real server) |
 
 ## Layout
 
@@ -42,6 +43,9 @@ apps/
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
 docker-compose.yml        MongoDB + Redis for local development
+Dockerfile                production images: the API and worker, and Caddy with both websites
+deploy/                   production setup: compose file, Caddy config, backup and restore
+.github/workflows/ci.yml  typecheck, tests, and a start of the full production setup
 ```
 
 ## Setup
@@ -137,6 +141,8 @@ Not built yet: resetting a forgotten password and confirming email addresses. Bo
 `npm run build` writes static files to `apps/student/dist`. Serve them from any web server with `/api` routed to the API and unknown paths falling back to `index.html`. The site's own `Referrer-Policy` must not be `no-referrer`: YouTube refuses to play embeds without a referrer.
 
 ## Running in production
+
+**To put everything on one server, follow [docs/DEPLOY.md](docs/DEPLOY.md).** It sets up both websites, the API, the worker, the databases, HTTPS and daily backups with one command, and already takes care of the points below. They matter if you host it another way.
 
 - **Processes:** run the API with `RUN_WORKER=false` and one worker with `npm run worker:prod` (after `npm run build`). One worker builds one course at a time; the AI is the bottleneck, so more workers only help with more GPU or a hosted model.
 - **Behind a proxy** (nginx, a load balancer): set `TRUST_PROXY=1`, otherwise every visitor shares the proxy's IP for rate limiting. Without a proxy leave it at `0`: the client IP header is then ignored, so it can't be faked to dodge the limits.

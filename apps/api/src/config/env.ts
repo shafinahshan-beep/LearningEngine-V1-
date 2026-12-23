@@ -54,6 +54,9 @@ const schema = z.object({
   TRANSCRIPT_TIMEOUT_MS: z.coerce.number().int().min(5000).default(60_000),
   /** Redis key prefix for the job queue (tests use their own). */
   QUEUE_PREFIX: z.string().default("bull"),
+}).refine((e) => e.NODE_ENV !== "production" || !e.JWT_SECRET.startsWith("change-me"), {
+  path: ["JWT_SECRET"],
+  message: "JWT_SECRET is still the example value; anyone could sign in as admin with it",
 })
 
 export type Env = z.infer<typeof schema>
