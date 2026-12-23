@@ -12,7 +12,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 2 | YouTube metadata, chapters, transcripts, manual upload | ✅ Done (playlist check needs a YouTube API key) |
 | 3 | Lesson planning (windows, plan repair), modules | ✅ Done (verified with local qwen3.5:9b on a 4.5 h tutorial) |
 | 4 | Lesson notes + BullMQ pipeline | ✅ Done (real 10-video course built in 7.5 min with local qwen3.5:9b) |
-| 5 | Public + admin REST API | ⏳ |
+| 5 | Public + admin REST API | ✅ Done (verified over HTTP on the real course) |
 | 6 | Admin dashboard | ⏳ |
 | 7 | Hardening | ⏳ |
 
@@ -107,14 +107,18 @@ The worker runs inside the API process by default (`RUN_WORKER=true`). In produc
 | `npm run worker -w apps/api` | Run the course worker on its own |
 | `npm run seed:admin` | Create the admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`-- --reset-password` to change it) |
 
-## API so far
+## API
 
-All responses use one envelope: `{ success: true, data }` or `{ success: false, error: { code, message, details? } }`.
+Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 
 | Method | Path | Auth | Purpose |
 |---|---|---|---|
-| GET | `/api/v1/health` | none | MongoDB and Redis status |
-| POST | `/api/v1/auth/login` | none (10 failed tries / 15 min / IP) | `{ email, password }` → `{ token, expiresIn, admin }` |
-| GET | `/api/v1/auth/me` | admin JWT | Current admin |
-| POST | `/api/v1/admin/videos/:youtubeId/transcript` | admin JWT | `{ content, language? }`: an SRT/VTT file's text or "[HH:MM:SS] text" lines, up to 10 MB |
-| * | `/api/v1/admin/*` | admin JWT | Course management (Phase 5) |
+| GET | `/health` | none | MongoDB and Redis status |
+| GET | `/courses`, `/courses/:slug`, `/courses/:slug/lessons/:position` | none | Published courses only, cacheable |
+| POST | `/auth/login` | none | Admin JWT |
+| POST | `/admin/courses/generate` | admin | Build a course from a YouTube link |
+| GET | `/admin/courses`, `/admin/courses/:id`, `/admin/courses/:id/build-log`, `/admin/stats` | admin | Review drafts, follow builds |
+| POST | `/admin/courses/:id/rebuild`, `/admin/courses/:id/lessons/:lessonId/rewrite` | admin | Resume a build, retry one lesson |
+| PATCH | `/admin/courses/:id` (and `/modules/:moduleId`, `/lessons/:lessonId`, `/publish`, `/unpublish`) | admin | Edit and publish |
+| DELETE | `/admin/courses/:id` | admin | Delete a course (cached videos are kept) |
+| POST | `/admin/videos/:youtubeId/transcript` | admin | Upload captions for a video without them |

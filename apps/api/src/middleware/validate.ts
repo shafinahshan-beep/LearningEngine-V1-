@@ -14,7 +14,7 @@ export function validate(schema: ZodType, part: Part = "body") {
         path: i.path.join("."),
         message: i.message,
       }))
-      return next(HttpError.badRequest("Request validation failed", details))
+      return next(new HttpError(400, "VALIDATION_ERROR", "Request validation failed", details))
     }
     // req.query is a getter in Express 5, so store parsed values on res.locals for query/params.
     if (part === "body") req.body = result.data
