@@ -15,7 +15,7 @@ export function createApp() {
   const app = express()
 
   app.disable("x-powered-by")
-  app.set("trust proxy", 1)
+  app.set("trust proxy", env.TRUST_PROXY)
   app.use(helmet())
   app.use(
     cors({
@@ -24,7 +24,6 @@ export function createApp() {
     })
   )
   // Larger bodies are allowed only on routes that opt in (manual transcript upload).
-  app.use("/api/v1/admin/videos", (req, _res, next) => next())
   // Routes that accept large bodies parse them themselves, after authentication.
   const jsonDefault = express.json({ limit: "1mb" })
   app.use((req, res, next) => (LARGE_BODY_ROUTE.test(req.path) ? next() : jsonDefault(req, res, next)))

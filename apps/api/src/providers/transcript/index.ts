@@ -26,6 +26,17 @@ export type FetchedTranscript = { provider: string; language: string; kind: "man
  *  - null (the video has no captions) → the next provider is still tried; null if none has one
  *  - every provider failed (errors only) → throws, so the caller can retry later
  */
+/** Rejects if the promise hasn't settled in time (some clients have no timeout of their own). */
+function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  return Promise.race([
+    promise,
+    new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error(message)), ms)
+    }),
+  ]).finally(() => clearTimeout(timer))
+}
+
 export async function fetchTranscript(
   videoId: string,
   providers: TranscriptProvider[] = configuredProviders(),
@@ -35,7 +46,7 @@ export async function fetchTranscript(
   let anyAnswered = false
   for (const provider of providers) {
     try {
-      const result = await provider.fetch(videoId, preferredLanguage)
+      const result = await withTimeout(provider.fetch(videoId, preferredLanguage), env.TRANSCRIPT_TIMEOUT_MS, `${provider.name} took longer than ${env.TRANSCRIPT_TIMEOUT_MS / 1000}s`)
       if (!result) {
         anyAnswered = true
         continue
@@ -49,9 +60,9 @@ export async function fetchTranscript(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err)
       logger.warn({ videoId, provider: provider.name, err: message }, "Transcript provider failed")
-      errors.push(message)
+      errors.push(message.startsWith(`${provider.name}:`) ? message : `${provider.name}: ${message}`)
     }
   }
   if (anyAnswered) return null
-  throw new TranscriptProviderError("all", errors.join("; ") || "no transcript providers configured")
+  throw new TranscriptProviderError("", errors.join("; ") || "no transcript providers are configured")
 }

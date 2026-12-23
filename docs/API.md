@@ -22,6 +22,7 @@ Base URL: `/api/v1`. All bodies are JSON.
 | 409 | Conflict: duplicate slug, publishing an unfinished build, a build already running |
 | 413 | Body too large |
 | 429 | Rate limited |
+| 503 | A dependency is down: `DATABASE_UNAVAILABLE` (MongoDB) or `QUEUE_UNAVAILABLE` (Redis). Requests fail at once instead of hanging; retry shortly |
 
 ## Health
 
@@ -117,6 +118,8 @@ Poll this while a course builds.
 Generation states: `queued`, `extracting`, `transcribing`, `planning`, `grouping`, `writing`, `finalizing`, `completed`, `failed`. - `stalled: true`: the course says it is building but no job is queued or running (for example, the worker was killed). Rebuild it.
 - `noWorker: true`: a job is waiting but no worker is connected (`workers` is the count). Start one; the build then runs.
 - A log row's `state` can also be `interrupted`: the step was running when the build stopped. A rebuild runs it again.
+
+If Redis is down when you generate or rebuild, the request answers 503 and the course is marked `failed` with a message saying to rebuild once Redis is back.
 
 ### `POST /admin/courses/:id/rebuild`
 

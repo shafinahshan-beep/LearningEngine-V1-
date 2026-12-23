@@ -18,3 +18,9 @@ const shutdown = async (signal: string) => {
 }
 process.on("SIGINT", () => void shutdown("SIGINT"))
 process.on("SIGTERM", () => void shutdown("SIGTERM"))
+
+process.on("unhandledRejection", (reason) => logger.error({ err: reason }, "Unhandled promise rejection"))
+process.on("uncaughtException", (err) => {
+  logger.fatal({ err }, "Uncaught exception, exiting")
+  process.exit(1)
+})
