@@ -1,7 +1,8 @@
 import { z } from "zod"
+import { LlmError, type LlmModel } from "@learning-engine/course-generator"
 
+import { generateJson } from "../../generator.js"
 import { COURSE_LEVELS } from "../../models/index.js"
-import { generateJson, LlmError, type LlmModel } from "../../providers/llm/index.js"
 import { COURSE_SYSTEM } from "./prompts.js"
 
 const detailsSchema = z.object({

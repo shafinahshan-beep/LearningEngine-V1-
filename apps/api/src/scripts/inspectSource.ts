@@ -8,8 +8,7 @@ import { clock, lastLineSeconds, parseYouTubeUrl } from "@learning-engine/course
 
 import { env } from "../config/env.js"
 import { connectMongo, disconnectMongo } from "../db/mongo.js"
-import { fetchTranscript } from "../providers/transcript/index.js"
-import { fetchSource } from "../providers/youtube/youtubeApi.js"
+import { fetchSource, fetchTranscript } from "../generator.js"
 import { ensureTranscript, upsertVideos } from "../services/video.service.js"
 
 async function main() {

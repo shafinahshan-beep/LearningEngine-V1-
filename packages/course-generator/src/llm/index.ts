@@ -1,28 +1,10 @@
 import { z, type ZodType } from "zod"
 
-import { env } from "../../config/env.js"
-import { logger } from "../../utils/logger.js"
-import { ollamaModel } from "./ollama.js"
-import { openAiCompatibleModel } from "./openaiCompatible.js"
+import type { GeneratorLogger } from "../logger.js"
 import { LlmError, type ChatRequest, type LlmModel } from "./types.js"
 
 export { LlmError } from "./types.js"
 export type { LlmModel } from "./types.js"
-
-/**
- * The model chain from LLM_MODELS, e.g. "ollama:qwen3.5:9b,openai:gpt-4.1-mini".
- * The part before the first colon picks the adapter; the rest is the model name.
- */
-export function configuredModels(spec: string[] = env.LLM_MODELS): LlmModel[] {
-  return spec.map((entry) => {
-    const i = entry.indexOf(":")
-    const kind = i === -1 ? "" : entry.slice(0, i)
-    const model = entry.slice(i + 1)
-    if (kind === "ollama") return ollamaModel(model, env.OLLAMA_BASE_URL, env.LLM_TIMEOUT_MS, env.OLLAMA_NUM_CTX)
-    if (kind === "openai") return openAiCompatibleModel(model, env.OPENAI_BASE_URL, env.OPENAI_API_KEY, env.LLM_TIMEOUT_MS)
-    throw new Error(`LLM_MODELS entry "${entry}" must start with "ollama:" or "openai:"`)
-  })
-}
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -41,27 +23,30 @@ export class BadAnswer extends Error {}
 
 export type JsonResult<T> = { value: T; model: string }
 
-/**
- * Asks the chain for JSON matching `schema`, then runs `check` on it.
- * Per model: transient HTTP errors are retried with backoff; a malformed or invalid answer is sent
- * back once with what was wrong. Then the next model in the chain is tried.
- */
-export async function generateJson<S extends ZodType, R = z.infer<S>>(opts: {
+export type JsonRequest<S extends ZodType, R = z.infer<S>> = {
   system: string
   user: string
   schema: S
   schemaName: string
   temperature?: number
   check?: (value: z.infer<S>) => R
-  models?: LlmModel[]
+  /** Tried in this order. */
+  models: LlmModel[]
   label?: string
-}): Promise<JsonResult<R>> {
-  const models = opts.models ?? configuredModels()
-  if (!models.length) throw new LlmError("No LLM models configured (LLM_MODELS is empty)", false)
+  logger?: GeneratorLogger
+}
+
+/**
+ * Asks the chain for JSON matching `schema`, then runs `check` on it.
+ * Per model: transient HTTP errors are retried with backoff; a malformed or invalid answer is sent
+ * back once with what was wrong. Then the next model in the chain is tried.
+ */
+export async function generateJson<S extends ZodType, R = z.infer<S>>(opts: JsonRequest<S, R>): Promise<JsonResult<R>> {
+  if (!opts.models.length) throw new LlmError("No LLM models configured", false)
   const jsonSchema = z.toJSONSchema(opts.schema, { target: "draft-7" }) as Record<string, unknown>
   const failures: string[] = []
 
-  for (const model of models) {
+  for (const model of opts.models) {
     if (isDown(model.id)) {
       failures.push(`${model.id}: skipped, failed recently`)
       continue
@@ -113,7 +98,7 @@ export async function generateJson<S extends ZodType, R = z.infer<S>>(opts: {
 
       if (typeof problem !== "string") return { value: problem.value, model: model.id }
 
-      logger.debug({ model: model.id, label: opts.label, problem }, "LLM answer rejected")
+      opts.logger?.debug({ model: model.id, label: opts.label, problem }, "LLM answer rejected")
       if (corrected) {
         failures.push(`${model.id}: ${problem}`)
         break

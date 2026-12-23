@@ -1,7 +1,7 @@
 import { UnrecoverableError, Worker, type Job } from "bullmq"
+import { SourceError } from "@learning-engine/course-generator"
 
 import { env } from "../config/env.js"
-import { SourceError } from "../providers/youtube/youtubeApi.js"
 import { logger } from "../utils/logger.js"
 import { buildCourse, type BuildDeps } from "./buildCourse.js"
 import { COURSE_QUEUE, queueConnection, type BuildJobData } from "./queue.js"

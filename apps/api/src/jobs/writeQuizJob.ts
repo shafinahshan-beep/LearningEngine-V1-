@@ -1,8 +1,7 @@
 import { UnrecoverableError } from "bullmq"
-import { hasEnoughSpeech, sliceLines } from "@learning-engine/course-generator"
+import { hasEnoughSpeech, LlmError, sliceLines, type LlmModel } from "@learning-engine/course-generator"
 
 import { Course, Lesson } from "../models/index.js"
-import { LlmError, type LlmModel } from "../providers/llm/index.js"
 import { getTranscriptLines } from "../services/video.service.js"
 import { writeQuiz } from "../services/writing/writeQuiz.js"
 

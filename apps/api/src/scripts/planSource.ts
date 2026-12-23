@@ -7,7 +7,7 @@
 import { clock, parseYouTubeUrl } from "@learning-engine/course-generator"
 
 import { connectMongo, disconnectMongo } from "../db/mongo.js"
-import { fetchSource } from "../providers/youtube/youtubeApi.js"
+import { fetchSource } from "../generator.js"
 import { planModules } from "../services/planning/modules.js"
 import { planVideo } from "../services/planning/planVideo.js"
 import { assertTiles } from "../services/planning/repair.js"

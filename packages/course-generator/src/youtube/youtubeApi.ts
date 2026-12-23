@@ -3,9 +3,9 @@
  * playlists.list and playlistItems.list cost 1 unit per call; the default daily quota is 10,000.
  * A 150-video playlist costs about 7 units.
  */
-import { parseChapters, parseIsoDuration, type Chapter, type YouTubeSource } from "@learning-engine/course-generator"
-
-import { env } from "../../config/env.js"
+import { parseChapters, type Chapter } from "../utils/chapters.js"
+import { parseIsoDuration } from "../utils/time.js"
+import type { YouTubeSource } from "../utils/youtubeUrl.js"
 
 const API = "https://www.googleapis.com/youtube/v3"
 
@@ -77,13 +77,12 @@ type ApiVideo = {
   contentDetails?: { duration?: string }
 }
 
-async function api<T>(path: string, params: Record<string, string>): Promise<T> {
-  const key = env.YOUTUBE_API_KEY
-  if (!key) throw new SourceError("NOT_CONFIGURED", "YOUTUBE_API_KEY is not set on the server.")
+async function api<T>(apiKey: string, path: string, params: Record<string, string>): Promise<T> {
+  if (!apiKey) throw new SourceError("NOT_CONFIGURED", "The YouTube API key is missing.")
 
   const url = new URL(`${API}/${path}`)
   for (const [k, v] of Object.entries(params)) url.searchParams.set(k, v)
-  url.searchParams.set("key", key)
+  url.searchParams.set("key", apiKey)
 
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) })
   if (res.ok) return (await res.json()) as T
@@ -116,11 +115,11 @@ function toVideoMeta(v: ApiVideo): VideoMeta {
 }
 
 /** Metadata for the given ids, 50 per call, in the order given. Missing/private ids are left out. */
-export async function fetchVideos(ids: string[]): Promise<VideoMeta[]> {
+export async function fetchVideos(ids: string[], apiKey: string): Promise<VideoMeta[]> {
   const found = new Map<string, VideoMeta>()
   for (let i = 0; i < ids.length; i += 50) {
     const batch = ids.slice(i, i + 50)
-    const res = await api<{ items: ApiVideo[] }>("videos", {
+    const res = await api<{ items: ApiVideo[] }>(apiKey, "videos", {
       part: "snippet,contentDetails",
       id: batch.join(","),
       maxResults: "50",
@@ -136,14 +135,14 @@ export async function fetchVideos(ids: string[]): Promise<VideoMeta[]> {
 }
 
 /** A playlist's video ids in order (stops early once past the video limit). */
-async function playlistVideoIds(playlistId: string): Promise<string[]> {
+async function playlistVideoIds(playlistId: string, apiKey: string): Promise<string[]> {
   const ids: string[] = []
   let pageToken: string | undefined
   do {
     const res = await api<{
       items: { contentDetails: { videoId: string } }[]
       nextPageToken?: string
-    }>("playlistItems", {
+    }>(apiKey, "playlistItems", {
       part: "contentDetails",
       playlistId,
       maxResults: "50",
@@ -175,9 +174,9 @@ function enforceLimits(videos: VideoMeta[]) {
 }
 
 /** Everything needed to build a course from a parsed YouTube URL. */
-export async function fetchSource(source: YouTubeSource): Promise<SourceMeta> {
+export async function fetchSource(source: YouTubeSource, apiKey: string): Promise<SourceMeta> {
   if (source.type === "video") {
-    const [video] = await fetchVideos([source.id])
+    const [video] = await fetchVideos([source.id], apiKey)
     if (!video) throw new SourceError("NOT_FOUND", "That video doesn't exist, isn't public, or is a live stream.")
     const totalSeconds = enforceLimits([video])
     return {
@@ -195,13 +194,13 @@ export async function fetchSource(source: YouTubeSource): Promise<SourceMeta> {
 
   const res = await api<{
     items: { snippet: { title: string; description: string; channelTitle: string; thumbnails?: Thumbnails } }[]
-  }>("playlists", { part: "snippet", id: source.id })
+  }>(apiKey, "playlists", { part: "snippet", id: source.id })
   const playlist = res.items?.[0]
   if (!playlist) throw new SourceError("NOT_FOUND", "That playlist doesn't exist or isn't public.")
 
   const playlistImage = bestThumbnail(playlist.snippet.thumbnails)
-  const ids = await playlistVideoIds(source.id)
-  const videos = await fetchVideos(ids)
+  const ids = await playlistVideoIds(source.id, apiKey)
+  const videos = await fetchVideos(ids, apiKey)
   const totalSeconds = enforceLimits(videos)
   return {
     type: "playlist",

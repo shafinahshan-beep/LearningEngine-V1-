@@ -34,10 +34,8 @@ apps/
       models/             Admin, Video, Course, CourseModule, Lesson, GenerationLog
       middleware/         auth (JWT + role), validation, errors, rate limits
       routes/ controllers/ services/ validators/
-      providers/youtube/  YouTube Data API client (metadata, playlists, chapters, limits)
-      providers/transcript/  caption providers: youtube (free), supadata (paid fallback)
+      generator.ts        the course generator's settings, from the environment
       utils/              logging, slugs, HTTP errors and responses
-      providers/llm/      LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
       services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
       services/writing/   lesson notes and course details
       services/generation.service.ts  start / rebuild / status of course builds
@@ -47,8 +45,13 @@ apps/
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
 packages/
-  course-generator/       course generation without a server or database (being moved out of apps/api);
-                          so far: YouTube links, durations, chapters, transcript lines, SRT/VTT
+  course-generator/       course generation without a server or database (being moved out of apps/api)
+    src/
+      youtube/            YouTube Data API client (metadata, playlists, chapters, limits)
+      transcript/         caption providers: youtube (free), supadata (paid fallback)
+      llm/                LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
+      utils/              YouTube links, durations, chapters, transcript lines, SRT/VTT
+    tests/                Vitest, no database needed; fakes.ts is shared with the API's tests
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development
 Dockerfile                production images: the API and worker, and Caddy with both websites
 deploy/                   production setup: compose file, Caddy config, backup and restore

@@ -1,7 +1,7 @@
 /**
  * Free: reads the captions a video already has, through YouTube's internal player API
  * (youtubei.js). No API key. YouTube changes this API from time to time, so this provider can
- * break without warning; configure a second provider in TRANSCRIPT_PROVIDERS as a fallback.
+ * break without warning; pass a second provider as a fallback.
  *
  * The web client is refused without a proof-of-origin token, so the Android and iOS clients
  * are used instead (tested Dec 2026).

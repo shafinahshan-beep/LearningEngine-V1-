@@ -1,7 +1,7 @@
 import { z } from "zod"
-import { clock } from "@learning-engine/course-generator"
+import { BadAnswer, clock, type LlmModel } from "@learning-engine/course-generator"
 
-import { BadAnswer, generateJson, type LlmModel } from "../../providers/llm/index.js"
+import { generateJson } from "../../generator.js"
 import { QUIZ_SYSTEM } from "./prompts.js"
 import { trimTranscript } from "./writeLesson.js"
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { json3ToChunks, pickTrack } from "../../src/providers/transcript/youtubeCaptions.js"
+import { json3ToChunks, pickTrack } from "../src/transcript/youtubeCaptions.js"
 
 const t = (language_code: string, kind?: string) => ({ base_url: `https://x/${language_code}${kind ?? ""}`, language_code, kind })
 

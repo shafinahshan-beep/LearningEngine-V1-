@@ -7,13 +7,11 @@
  */
 import { UnrecoverableError } from "bullmq"
 import { Types } from "mongoose"
-import { clock, hasEnoughSpeech, sliceLines } from "@learning-engine/course-generator"
+import { clock, hasEnoughSpeech, LlmError, mapLimit, sliceLines, SourceError, type LlmModel, type SourceMeta, type TranscriptProvider } from "@learning-engine/course-generator"
 
 import { env } from "../config/env.js"
+import { fetchSource } from "../generator.js"
 import { Course, CourseModule, Lesson } from "../models/index.js"
-import { LlmError, mapLimit, type LlmModel } from "../providers/llm/index.js"
-import type { TranscriptProvider } from "../providers/transcript/index.js"
-import { fetchSource as fetchYouTubeSource, SourceError, type SourceMeta } from "../providers/youtube/youtubeApi.js"
 import { planModules } from "../services/planning/modules.js"
 import { planVideo } from "../services/planning/planVideo.js"
 import type { PlannedLesson, PlanVideo } from "../services/planning/types.js"
@@ -31,7 +29,7 @@ export type BuildDeps = {
   transcriptProviders?: TranscriptProvider[]
 }
 
-const defaultDeps: BuildDeps = { fetchSource: fetchYouTubeSource }
+const defaultDeps: BuildDeps = { fetchSource }
 
 const NO_CAPTIONS = "None of these videos have captions, so there is nothing to build lessons from. Upload a transcript for at least one video, then rebuild."
 

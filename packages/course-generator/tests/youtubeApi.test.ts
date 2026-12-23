@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest"
 
-import { fetchSource, fetchVideos, SourceError } from "../../src/providers/youtube/youtubeApi.js"
+import { fetchSource, fetchVideos, SourceError } from "../src/youtube/youtubeApi.js"
+
+const KEY = "test-youtube-key"
 
 type Handler = (url: URL) => { status?: number; body: unknown }
 
@@ -40,7 +42,7 @@ describe("fetchVideos", () => {
       body: { items: url.searchParams.get("id")!.split(",").reverse().map((id) => video(id)) },
     }))
 
-    const result = await fetchVideos(ids)
+    const result = await fetchVideos(ids, KEY)
 
     expect(calls).toHaveLength(3)
     expect(calls[0]!.searchParams.get("key")).toBe("test-youtube-key")
@@ -58,7 +60,7 @@ describe("fetchVideos", () => {
         ],
       },
     }))
-    const result = await fetchVideos(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"])
+    const result = await fetchVideos(["aaaaaaaaaaa", "bbbbbbbbbbb", "ccccccccccc", "ddddddddddd"], KEY)
     expect(result.map((v) => v.youtubeId)).toEqual(["aaaaaaaaaaa"])
   })
 })
@@ -77,7 +79,7 @@ describe("fetchSource", () => {
       return { body: { items: ["vid00000001", "vid00000002", "vid00000003"].map((id) => video(id)) } }
     })
 
-    const source = await fetchSource({ type: "playlist", id: "PLtest12345" })
+    const source = await fetchSource({ type: "playlist", id: "PLtest12345" }, KEY)
 
     expect(source).toMatchObject({ type: "playlist", title: "Express course", totalSeconds: 1800, skipped: 1 })
     expect(source.videos.map((v) => v.youtubeId)).toEqual(["vid00000001", "vid00000002", "vid00000003"])
@@ -94,22 +96,22 @@ describe("fetchSource", () => {
       if (url.pathname.endsWith("/playlistItems")) return { body: { items: [{ contentDetails: { videoId: "vid00000001" } }] } }
       return { body: { items: [video("vid00000001")] } }
     })
-    expect((await fetchSource({ type: "playlist", id: "PLtest12345" })).thumbnailUrl).toBe(expected)
+    expect((await fetchSource({ type: "playlist", id: "PLtest12345" }, KEY)).thumbnailUrl).toBe(expected)
   })
 
   it("rejects sources over 20 hours", async () => {
     mockYouTube(() => ({ body: { items: [video("aaaaaaaaaaa", "PT21H")] } }))
-    await expect(fetchSource({ type: "video", id: "aaaaaaaaaaa" })).rejects.toMatchObject({ code: "TOO_LARGE" })
+    await expect(fetchSource({ type: "video", id: "aaaaaaaaaaa" }, KEY)).rejects.toMatchObject({ code: "TOO_LARGE" })
   })
 
   it("rejects a missing video", async () => {
     mockYouTube(() => ({ body: { items: [] } }))
-    await expect(fetchSource({ type: "video", id: "aaaaaaaaaaa" })).rejects.toMatchObject({ code: "NOT_FOUND" })
+    await expect(fetchSource({ type: "video", id: "aaaaaaaaaaa" }, KEY)).rejects.toMatchObject({ code: "NOT_FOUND" })
   })
 
   it("maps quota errors to a clear message", async () => {
     mockYouTube(() => ({ status: 403, body: { error: { errors: [{ reason: "quotaExceeded" }] } } }))
-    const err = await fetchSource({ type: "video", id: "aaaaaaaaaaa" }).catch((e) => e)
+    const err = await fetchSource({ type: "video", id: "aaaaaaaaaaa" }, KEY).catch((e) => e)
     expect(err).toBeInstanceOf(SourceError)
     expect(err.code).toBe("QUOTA_EXCEEDED")
   })

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { clock } from "@learning-engine/course-generator"
+import { clock, LlmError, type LlmModel } from "@learning-engine/course-generator"
+import { resetModelHealth } from "@learning-engine/course-generator/testing"
 
-import { generateJson, LlmError, resetModelHealth, type LlmModel } from "../../src/providers/llm/index.js"
+import { generateJson } from "../../src/generator.js"
 import { fallbackModules, planModules, repairModules } from "../../src/services/planning/modules.js"
 import { groupChapters, planVideo, resolveStart } from "../../src/services/planning/planVideo.js"
 import { assertTiles, planningWindows, repairPlan, splitEvenly } from "../../src/services/planning/repair.js"

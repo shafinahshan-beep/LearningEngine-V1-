@@ -1,4 +1,4 @@
-import type { CaptionChunk } from "@learning-engine/course-generator"
+import type { CaptionChunk } from "../utils/transcriptLines.js"
 
 export type TranscriptResult = {
   language: string

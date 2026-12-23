@@ -1,6 +1,7 @@
 import { z } from "zod"
+import { BadAnswer, LlmError, type LlmModel } from "@learning-engine/course-generator"
 
-import { BadAnswer, generateJson, LlmError, type LlmModel } from "../../providers/llm/index.js"
+import { generateJson } from "../../generator.js"
 import { logger } from "../../utils/logger.js"
 import { MODULES_SYSTEM } from "./prompts.js"
 import { MODULES } from "./rules.js"

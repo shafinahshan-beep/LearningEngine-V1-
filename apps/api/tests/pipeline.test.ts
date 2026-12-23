@@ -1,10 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { LlmError, SourceError } from "@learning-engine/course-generator"
+import { fakeCaptions, fakeLlm, fakeSource, fakeVideo, MIN, resetModelHealth } from "@learning-engine/course-generator/testing"
 
 import { buildCourse } from "../src/jobs/buildCourse.js"
 import { Course, CourseModule, GenerationLog, Lesson } from "../src/models/index.js"
-import { LlmError, resetModelHealth } from "../src/providers/llm/index.js"
-import { SourceError } from "../src/providers/youtube/youtubeApi.js"
-import { fakeCaptions, fakeLlm, fakeSource, fakeVideo, MIN } from "./fakes.js"
 import { useTestDb } from "./helpers.js"
 
 async function newCourse() {

@@ -1,10 +1,10 @@
 import request from "supertest"
 import { describe, expect, it, vi } from "vitest"
+import type { TranscriptProvider, VideoMeta } from "@learning-engine/course-generator"
 
 import { createApp } from "../src/app.js"
+import { fetchTranscript } from "../src/generator.js"
 import { Video } from "../src/models/index.js"
-import { fetchTranscript, type TranscriptProvider } from "../src/providers/transcript/index.js"
-import type { VideoMeta } from "../src/providers/youtube/youtubeApi.js"
 import { ensureTranscript, getTranscriptLines, upsertVideos } from "../src/services/video.service.js"
 import { ADMIN, createAdmin, useTestDb } from "./helpers.js"
 
