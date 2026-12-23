@@ -13,7 +13,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 3 | Lesson planning (windows, plan repair), modules | ✅ Done (verified with local qwen3.5:9b on a 4.5 h tutorial) |
 | 4 | Lesson notes + BullMQ pipeline | ✅ Done (real 10-video course built in 7.5 min with local qwen3.5:9b) |
 | 5 | Public + admin REST API | ✅ Done (verified over HTTP on the real course) |
-| 6 | Admin dashboard | ⏳ |
+| 6 | Admin dashboard | ✅ Done (verified in the browser against the real API) |
 | 7 | Hardening | ⏳ |
 
 ## Layout
@@ -37,7 +37,7 @@ apps/
       jobs/               BullMQ queue, worker and the build pipeline (buildCourse.ts)
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
-  dashboard/              (Phase 6)
+  dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
 docker-compose.yml        MongoDB + Redis for local development
 ```
 
@@ -92,6 +92,25 @@ Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,
 - Generated courses are **drafts**; nothing is public until an admin publishes it.
 
 The worker runs inside the API process by default (`RUN_WORKER=true`). In production, set `RUN_WORKER=false` and run `npm run worker` separately.
+
+## Dashboard
+
+`apps/dashboard` is the admin app (React, Vite, TypeScript, Tailwind, React Router, TanStack Query).
+
+```powershell
+npm run dev:api
+npm run dev:dashboard
+```
+
+Open http://localhost:5173 and sign in with the seeded admin. In development Vite proxies `/api` to the API on port 4000 (set `API_URL` to point it elsewhere), so the browser never needs CORS or any key.
+
+- **Overview**: what's published, waiting for review, building or failed, and the latest builds.
+- **New course**: paste a YouTube link (and optional title, category, level, language). The same link opens the existing course instead of building it twice.
+- **Build screen**: follows a build live, step by step, with resume for failed or stalled builds.
+- **Courses**: search and filter by status and build state.
+- **Course editor**: the whole course drawn as one strip cut into lessons; modules and lessons with times, lengths and notes status; a player limited to the selected lesson's slice; notes; editing of lessons (times are checked), module titles and course details; rewriting a lesson's notes; publish, unpublish and delete.
+
+The admin token is kept in the browser's localStorage and sent as a Bearer token; it expires after `JWT_EXPIRES_IN`. `npm run build` builds the API and the dashboard (`apps/dashboard/dist`, static files to serve from any web server, with `/api` routed to the API).
 
 ## Scripts
 
