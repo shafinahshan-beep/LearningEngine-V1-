@@ -23,6 +23,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 13 | Lesson quizzes: written by the AI, approved by an admin, answered by learners | ✅ Done (all 19 lessons of a copy of the real course, with local qwen3.5:9b) |
 | 14 | Certificates for learners who finish a course, with a public link to check them | ✅ Done (checked in the browser and as a PDF on a copy of the real course) |
 | 15 | The course generator as its own package: a course as JSON, without the server or databases | ✅ Done (real videos with local qwen3.5:9b, and a build interrupted and resumed) |
+| 16 | Every topic as its own short video: lessons of 2–5 minutes, and a player that shows only the lesson | ✅ Done (a real 18-minute video with local qwen3.5:9b, played in the browser; full screen not checked) |
 
 ## Layout
 
@@ -55,6 +56,7 @@ packages/
       rules.ts            which lessons get notes, and the warnings on a finished course
       utils/              YouTube links, durations, chapters, transcript lines, SRT/VTT
     tests/                Vitest, no database needed; fakes.ts is shared with the API's tests
+  lesson-player/          plays one lesson as its own video; used by both websites
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development
 Dockerfile                production images: the API and worker, and Caddy with both websites
 deploy/                   production setup: compose file, Caddy config, backup and restore
@@ -81,14 +83,22 @@ The default `youtube` provider reads a video's existing captions for free, with 
 
 ## How lessons are planned
 
-Each video is split into lessons of 8–15 minutes (hard limits 4–18):
+Each video is split into lessons about one topic each, usually 2–5 minutes long (hard limits 1–8):
 
-1. Long videos are cut into ~30-minute windows, moved onto nearby chapter starts.
+1. Long videos are cut into ~15-minute windows, moved onto nearby chapter starts.
 2. The LLM gets one window's transcript and proposes only lesson **start times** and titles.
-3. Code repairs the plan: sorts, clamps into the window, snaps to chapters within 90 s, merges pieces under 4 min, and derives each end from the next start, so there are never gaps or overlaps.
-4. Lessons still over 18 minutes are planned again on their own, then split evenly if needed.
+3. Code repairs the plan: sorts, clamps into the window, snaps to chapters within 30 s, merges pieces under 1 min, and derives each end from the next start, so there are never gaps or overlaps.
+4. Two kinds of lesson are planned once more on their own: a topic that the edge of a window cut in two, and a lesson over 6 minutes, which probably holds several topics. Anything still over 8 minutes is split evenly.
 5. If every model fails, or a video has no transcript, lessons follow the chapters (short neighbours merged) or equal parts. Lessons without a transcript are marked `metadata-only`.
-6. Lessons are grouped into modules of 3–8 by one more LLM call (fallback: one module per playlist video, or sections of ~6).
+6. Lessons are grouped into modules of about 4–10 by one more LLM call (fallback: one module per playlist video, or sections of ~8).
+
+Courses built before these lengths keep their lessons until they are rebuilt.
+
+## How a lesson is played
+
+Learners see each lesson as a separate video, with its own title, length and timeline from 0:00 to its end, where it stops and offers the next one. No video is downloaded or cut: `packages/lesson-player` streams that part from YouTube with YouTube's own controls turned off, since their timeline shows the full video. YouTube still shows its logo, and for a moment the full video's title, which links to it.
+
+The player loads YouTube's IFrame API, so a `Content-Security-Policy` needs `script-src https://www.youtube.com` and `frame-src https://www.youtube-nocookie.com` (`deploy/Caddyfile` has both).
 
 Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,openai:gpt-4.1-mini`. A model that fails all its retries is skipped for 60 s.
 

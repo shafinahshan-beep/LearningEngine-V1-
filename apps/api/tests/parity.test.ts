@@ -34,8 +34,8 @@ type Scenario = {
 
 const chapters = [
   { title: "Intro", startSeconds: 0 },
-  { title: "Deploying", startSeconds: 12 * MIN },
-  { title: "Wrap up", startSeconds: 24 * MIN },
+  { title: "Deploying", startSeconds: 6 * MIN },
+  { title: "Wrap up", startSeconds: 12 * MIN },
 ]
 const lessonsOf = (course: Omit<GeneratedCourse, "source">) => course.modules.flatMap((m) => m.lessons)
 
@@ -47,9 +47,9 @@ const captionsUntil = (minutes: number): TranscriptProvider => ({
 
 const scenarios: Record<string, Scenario> = {
   "a playlist with a video without captions, private videos and a lesson whose notes fail": {
-    source: { ...fakeSource([fakeVideo("vidA0000001", 40), fakeVideo("vidB0000001", 30, chapters)]), description: "Long description. ".repeat(300), skipped: 2 },
-    captions: () => fakeCaptions({ vidA0000001: 40 }),
-    llm: () => fakeLlm({ notes: (planned) => { if (planned === "Topic 00:10:00") throw new LlmError("down", false) } }),
+    source: { ...fakeSource([fakeVideo("vidA0000001", 20), fakeVideo("vidB0000001", 15, chapters)]), description: "Long description. ".repeat(300), skipped: 2 },
+    captions: () => fakeCaptions({ vidA0000001: 20 }),
+    llm: () => fakeLlm({ notes: (planned) => { if (planned === "Topic 00:05:00") throw new LlmError("down", false) } }),
     shows: (course) => {
       expect(new Set(lessonsOf(course).map((l) => l.notesStatus))).toEqual(new Set(["written", "failed", "skipped"]))
       expect(course.modules).toHaveLength(2)
@@ -59,33 +59,33 @@ const scenarios: Record<string, Scenario> = {
   "a long video planned in several parts": {
     source: fakeSource([fakeVideo("vidA0000001", 180)]),
     captions: () => fakeCaptions({ vidA0000001: 180 }),
-    shows: (course) => expect(lessonsOf(course).length).toBeGreaterThan(12),
+    shows: (course) => expect(lessonsOf(course).length).toBeGreaterThan(30),
   },
   "a short video with one module": {
-    source: fakeSource([fakeVideo("vidA0000001", 10)]),
-    captions: () => fakeCaptions({ vidA0000001: 10 }),
+    source: fakeSource([fakeVideo("vidA0000001", 4)]),
+    captions: () => fakeCaptions({ vidA0000001: 4 }),
     shows: (course) => expect(course.modules.map((m) => m.title)).toEqual(["Express From Zero To Deployed"]),
   },
   "a given title and level": {
-    source: fakeSource([fakeVideo("vidA0000001", 10)]),
-    captions: () => fakeCaptions({ vidA0000001: 10 }),
+    source: fakeSource([fakeVideo("vidA0000001", 4)]),
+    captions: () => fakeCaptions({ vidA0000001: 4 }),
     title: "My course",
     level: "advanced",
     shows: (course) => expect([course.title, course.level, course.modules[0]!.title]).toEqual(["My course", "advanced", "My course"]),
   },
   "a video that goes silent": {
-    source: fakeSource([fakeVideo("vidA0000001", 40)]),
-    captions: () => captionsUntil(10),
+    source: fakeSource([fakeVideo("vidA0000001", 20)]),
+    captions: () => captionsUntil(5),
     shows: (course) => expect(course.warnings.join()).toMatch(/too little speech/),
   },
   "the AI being down": {
-    source: fakeSource([fakeVideo("vidA0000001", 40), fakeVideo("vidB0000001", 30, chapters)]),
-    captions: () => fakeCaptions({ vidA0000001: 40, vidB0000001: 30 }),
+    source: fakeSource([fakeVideo("vidA0000001", 20), fakeVideo("vidB0000001", 15, chapters)]),
+    captions: () => fakeCaptions({ vidA0000001: 20, vidB0000001: 15 }),
     llm: () => ({ id: "down", chat: async () => { throw new LlmError("down", false) } }),
     shows: (course) => {
-      // The last one is six minutes long: too few of these captions for notes, so the AI isn't asked.
+      // The last one is three minutes long: too few of these captions for notes, so the AI isn't asked.
       expect(lessonsOf(course).map((l) => [(l.endSeconds - l.startSeconds) / MIN, l.notesStatus])).toEqual([
-        [40 / 3, "failed"], [40 / 3, "failed"], [40 / 3, "failed"], [12, "failed"], [12, "failed"], [6, "skipped"],
+        [5, "failed"], [5, "failed"], [5, "failed"], [5, "failed"], [6, "failed"], [6, "failed"], [3, "skipped"],
       ])
     },
   },

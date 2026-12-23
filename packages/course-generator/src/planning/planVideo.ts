@@ -45,8 +45,8 @@ type Options = {
 
 /**
  * Splits one video into lessons.
- *  - With a transcript: plan ~30-minute windows with the LLM (in parallel), join and repair them,
- *    re-plan any lesson that is still too long, and split evenly as a last resort.
+ *  - With a transcript: plan ~15-minute windows with the LLM (in parallel), re-plan the topics that
+ *    a window's edge cut in two and any lesson that is still too long, and split evenly as a last resort.
  *  - Without one: cut on chapters (or evenly) and mark the lessons "metadata-only".
  * Every result tiles the whole video with no gaps or overlaps.
  */
@@ -78,29 +78,50 @@ export async function planVideo(video: PlanVideo, lines: string, opts: Options):
     return { lessons, stats }
   }
 
-  // Join the windows and clean them as one plan; this also merges tiny pieces at the seams.
-  let lessons = repairPlan(
-    perWindow.flat().map(toProposed),
-    video.youtubeId,
-    whole,
-    video.chapters
-  )
-
-  // A lesson that is still too long gets one focused re-plan over just its range.
-  const replanned = await mapLimit(lessons, concurrency, async (lesson) => {
-    if (lesson.endSeconds - lesson.startSeconds <= LESSON.maxSeconds) return [lesson]
-    const range = { from: lesson.startSeconds, to: lesson.endSeconds }
-    const pieces = await planWindowOrFallback(video, lines, range, opts, stats)
-    return pieces.length > 1 ? pieces : [lesson]
+  // Each of these gets one focused re-plan over just its own range.
+  const replanned = await mapLimit(joinAcrossWindows(perWindow, video), concurrency, async (group) => {
+    const range = { from: group[0]!.startSeconds, to: group.at(-1)!.endSeconds }
+    if (group.length === 1 && range.to - range.from <= LESSON.replanSeconds) return group
+    return replan(video, lines, range, opts, group)
   })
-  // Small models tend to follow every short chapter; join neighbours under 8 minutes (never past 15).
-  lessons = repairPlan(groupChapters(replanned.flat().map(toProposed), whole.to), video.youtubeId, whole, video.chapters)
+  // Small models tend to follow every short chapter; join very short neighbours.
+  let lessons = repairPlan(groupChapters(replanned.flat().map(toProposed), whole.to), video.youtubeId, whole, video.chapters)
   lessons = enforceMaxLength(lessons, stats)
   assertTiles(lessons, whole)
   return { lessons, stats }
 }
 
 const toProposed = (l: PlannedLesson): ProposedLesson => ({ title: l.title, summary: l.summary, startSeconds: l.startSeconds })
+
+/**
+ * A window ends at a set time, usually in the middle of a topic, which leaves half of it on each
+ * side. Puts those two halves in one group, to be planned again together; every other lesson is a
+ * group of its own. A window that ends on a chapter start already ends between topics.
+ */
+function joinAcrossWindows(perWindow: PlannedLesson[][], video: PlanVideo): PlannedLesson[][] {
+  const chapterStarts = new Set(video.chapters.map((c) => c.startSeconds))
+  const groups: PlannedLesson[][] = []
+  for (const lessons of perWindow) {
+    lessons.forEach((lesson, i) => {
+      const cutsTopic = i === 0 && groups.length > 0 && !chapterStarts.has(lesson.startSeconds)
+      if (cutsTopic) groups.at(-1)!.push(lesson)
+      else groups.push([lesson])
+    })
+  }
+  return groups
+}
+
+/** Plans one stretch again. If the AI fails, what was planned before is still a complete plan. */
+async function replan(video: PlanVideo, lines: string, range: Window, opts: Options, before: PlannedLesson[]): Promise<PlannedLesson[]> {
+  if (opts.useLlm === false) return before
+  try {
+    return (await planWindow(video, lines, range, opts)).value
+  } catch (err) {
+    if (!(err instanceof LlmError)) throw err
+    opts.logger?.warn({ video: video.youtubeId, range, err: err.message }, "Planning a stretch again failed; kept the first plan")
+    return before
+  }
+}
 
 /** Any lesson still over the maximum is split into equal parts. */
 function enforceMaxLength(lessons: PlannedLesson[], stats: PlanStats): PlannedLesson[] {
@@ -137,6 +158,7 @@ function planWindow(video: PlanVideo, lines: string, window: Window, opts: Optio
   const whole = window.from === 0 && window.to === video.durationSeconds
   const chapters = video.chapters.filter((c) => c.startSeconds >= window.from && c.startSeconds < window.to)
   const atLeast = minLessonsFor(window.to - window.from)
+  const expected = Math.max(atLeast, Math.round((window.to - window.from) / LESSON.typicalSeconds))
   const part = whole
     ? `This is the whole video (${clock(video.durationSeconds)} long). The first lesson starts at ${clock(0)}.`
     : `This is one part of the video, from ${clock(window.from)} to ${clock(window.to)}. Split only this part. The first lesson starts at ${clock(window.from)}.`
@@ -145,7 +167,7 @@ function planWindow(video: PlanVideo, lines: string, window: Window, opts: Optio
   const user = `Course: ${opts.courseTitle}
 Video: ${video.title}
 ${part}
-Make at least ${atLeast} lesson${atLeast === 1 ? "" : "s"}.
+${expected === 1 ? "Expect 1 lesson." : `Expect about ${expected} lessons, and make at least ${atLeast}.`}
 
 Chapters:
 ${chapters.length ? chapters.map((c) => `[${clock(c.startSeconds)}] ${c.title}`).join("\n") : "(none)"}
@@ -228,12 +250,12 @@ export function fallbackPlan(video: PlanVideo, window: Window, sourceQuality: Pl
 }
 
 /**
- * Chapters (and small models' lessons) are often 3–6 minutes. Joins neighbours into one lesson
- * until it reaches the target minimum, never past the target maximum.
+ * Some chapters (and small models' lessons) are too short for a topic. Joins neighbours into one lesson
+ * until it is long enough to stand alone, never past the target maximum.
  * Titles: "Lists · List Functions"; four or more: "Lists and 3 more". Summaries are joined.
  */
 export function groupChapters(chapters: ProposedLesson[], end: number): ProposedLesson[] {
-  const min = LESSON.targetMinMinutes * 60
+  const min = LESSON.joinSeconds
   const max = LESSON.targetMaxMinutes * 60
   const groups: ProposedLesson[][] = []
   chapters.forEach((c, i) => {

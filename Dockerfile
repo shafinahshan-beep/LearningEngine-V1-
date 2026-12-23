@@ -8,6 +8,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/dashboard/package.json apps/dashboard/
 COPY apps/student/package.json apps/student/
 COPY packages/course-generator/package.json packages/course-generator/
+COPY packages/lesson-player/package.json packages/lesson-player/
 
 FROM manifests AS build
 RUN npm ci --no-audit --no-fund

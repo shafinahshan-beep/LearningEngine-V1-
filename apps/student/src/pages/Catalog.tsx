@@ -1,3 +1,4 @@
+import { clock } from "@learning-engine/lesson-player"
 import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query"
 import { useEffect, useState } from "react"
 import { Link, useSearchParams } from "react-router"
@@ -156,7 +157,7 @@ function ContinueLearning() {
             <Link to={`/courses/${course.slug}/lessons/${next.position}`} className="on-stage block h-full rounded-xl bg-ink p-5 text-white transition-colors hover:bg-stage-raised">
               <span className="block truncate text-white/70">{course.title}</span>
               <span className="font-display mt-1 block text-xl leading-snug font-bold">{next.position}. {next.title}</span>
-              <span className="tabular mt-1 block text-white/70">{length(next.durationSeconds)}</span>
+              <span className="tabular mt-1 block text-white/70">{clock(next.durationSeconds)}</span>
             </Link>
           </li>
         ))}

@@ -1,15 +1,16 @@
+import { LessonPlayer } from "@learning-engine/lesson-player"
 import { useMutation, useQueryClient } from "@tanstack/react-query"
 import { useState } from "react"
 import { useNavigate } from "react-router"
 
 import { api, type Lesson } from "../lib/api"
-import { clock, length } from "../lib/time"
+import { clock } from "../lib/time"
 import { LessonForm, type LessonPatch } from "./LessonForm"
 import { NotesView } from "./NotesView"
 import { QuizPanel } from "./QuizPanel"
 import { Badge, Button, Notice } from "./ui"
 
-/** The selected lesson: its exact slice of the video, its notes, and editing. */
+/** The selected lesson: its video as learners see it, its notes, and editing. */
 export function LessonPanel({ courseId, lesson, videoTitle, videoSeconds }: { courseId: string; lesson: Lesson; videoTitle: string; videoSeconds: number }) {
   const qc = useQueryClient()
   const navigate = useNavigate()
@@ -27,24 +28,20 @@ export function LessonPanel({ courseId, lesson, videoTitle, videoSeconds }: { co
     onSuccess: () => navigate(`/courses/${courseId}/build`),
   })
 
-  const embed = `https://www.youtube-nocookie.com/embed/${lesson.videoId}?start=${lesson.startSeconds}&end=${lesson.endSeconds}&rel=0&modestbranding=1`
   const metadataOnly = lesson.sourceQuality === "metadata-only"
 
   return (
     <div className="overflow-hidden rounded-2xl bg-surface ring-1 ring-line">
-      <div className="aspect-video bg-ink">
-        <iframe
-          key={`${lesson._id}-${lesson.startSeconds}-${lesson.endSeconds}`}
-          src={embed}
-          title={`Lesson ${lesson.position}: ${lesson.title}`}
-          className="size-full"
-          allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-          allowFullScreen
-        />
-      </div>
+      <LessonPlayer
+        key={`${lesson._id}-${lesson.startSeconds}-${lesson.endSeconds}`}
+        videoId={lesson.videoId}
+        startSeconds={lesson.startSeconds}
+        endSeconds={lesson.endSeconds}
+        title={lesson.title}
+      />
       <div className="p-5 sm:p-6">
         <p className="tabular text-sm text-muted">
-          Lesson {lesson.position}, {clock(lesson.startSeconds)} – {clock(lesson.endSeconds)} ({length(lesson.endSeconds - lesson.startSeconds)}) of “{videoTitle}”
+          Lesson {lesson.position}, {clock(lesson.endSeconds - lesson.startSeconds)} long. Taken from {clock(lesson.startSeconds)} – {clock(lesson.endSeconds)} of “{videoTitle}”
         </p>
 
         {editing ? (

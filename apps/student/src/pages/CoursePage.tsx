@@ -1,3 +1,4 @@
+import { clock } from "@learning-engine/lesson-player"
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
@@ -67,7 +68,7 @@ export function CoursePage() {
                         <span className="block text-lg leading-snug font-bold group-hover:text-accent-strong">{l.position}. {l.title}</span>
                         {l.summary && <span className="mt-0.5 line-clamp-2 text-muted">{l.summary}</span>}
                       </span>
-                      <span className="tabular mt-0.5 shrink-0 text-muted">{length(l.durationSeconds)}</span>
+                      <span className="tabular mt-0.5 shrink-0 text-muted">{clock(l.durationSeconds)}</span>
                     </Link>
                   </li>
                 ))}

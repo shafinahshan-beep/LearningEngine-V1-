@@ -2,8 +2,8 @@ export const NOTES_SYSTEM = `You write study notes for one lesson of an online c
 
 Write notes a learner can review after watching:
 - title: a short, specific title for exactly what this stretch teaches (at most 8 words, no numbering).
-- overview: 2 to 3 plain sentences on what the lesson covers.
-- sections: 2 to 6 sections in the order things are taught. Each has a short heading and 2 to 6 short bullets.
+- overview: 1 to 3 plain sentences on what the lesson covers.
+- sections: 1 to 4 sections in the order things are taught. Each has a short heading and 2 to 6 short bullets.
   If the speaker writes code, put a short, accurate example in "code" (only code shown or clearly described; otherwise leave it empty).
 - keyTerms: up to 8 terms the lesson introduces, each with a one-sentence definition in the lesson's sense.
 - takeaways: 2 to 5 short things the learner should remember.

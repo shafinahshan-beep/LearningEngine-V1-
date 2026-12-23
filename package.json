@@ -8,8 +8,8 @@
   "scripts": {
     "dev:api": "npm run dev -w apps/api",
     "build": "npm run build -w @learning-engine/course-generator && npm run build -w @learning-engine/api && npm run build -w @learning-engine/dashboard && npm run build -w @learning-engine/student",
-    "test": "npm test -w @learning-engine/course-generator && npm test -w apps/api && npm test -w @learning-engine/student",
-    "typecheck": "npm run typecheck -w @learning-engine/course-generator && npm run typecheck -w @learning-engine/api && npm run typecheck -w @learning-engine/dashboard && npm run typecheck -w @learning-engine/student",
+    "test": "npm test -w @learning-engine/course-generator && npm test -w apps/api && npm test -w @learning-engine/lesson-player && npm test -w @learning-engine/student",
+    "typecheck": "npm run typecheck -w @learning-engine/course-generator && npm run typecheck -w @learning-engine/lesson-player && npm run typecheck -w @learning-engine/api && npm run typecheck -w @learning-engine/dashboard && npm run typecheck -w @learning-engine/student",
     "seed:admin": "npm run seed:admin -w apps/api",
     "generate:json": "npm run generate:json -w apps/api --",
     "services:up": "docker compose up -d",

@@ -19,6 +19,7 @@ export type StripVideo = { key: string; title: string; duration: number; segment
  */
 export function CutStrip({ videos, selected, onSelect }: { videos: StripVideo[]; selected?: string; onSelect?: (key: string) => void }) {
   const multi = videos.length > 1
+  const all = videos.reduce((sum, v) => sum + Math.max(v.duration, 1), 0)
   let lessonIndex = 0
   return (
     <div>
@@ -30,6 +31,7 @@ export function CutStrip({ videos, selected, onSelect }: { videos: StripVideo[];
               {v.segments.map((s) => {
                 const shade = lessonIndex++ % 2
                 const isSelected = s.key === selected
+                const share = (s.endSeconds - s.startSeconds) / all
                 return (
                   <button
                     key={s.key}
@@ -50,7 +52,8 @@ export function CutStrip({ videos, selected, onSelect }: { videos: StripVideo[];
                     )}
                     style={{ left: `${(s.startSeconds / total) * 100}%`, width: `${((s.endSeconds - s.startSeconds) / total) * 100}%` }}
                   >
-                    <span className="tabular block truncate px-1.5 pt-1 text-[11px] font-bold">{s.position}</span>
+                    {/* In a course of hundreds of lessons most cuts are too thin for a number. */}
+                    {share > 0.02 && <span className="tabular block truncate px-1.5 pt-1 text-[11px] font-bold">{s.position}</span>}
                     {s.failed && <span className="absolute inset-x-0 bottom-0 h-1 bg-bad" aria-hidden />}
                   </button>
                 )

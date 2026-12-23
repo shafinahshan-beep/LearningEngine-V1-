@@ -56,7 +56,7 @@ async function main() {
   lessons tile every video with no gaps/overlaps: yes (asserted per video)
   modules cover lessons 1..${all.length} in order: ${covered ? "yes" : "NO"}
   lessons: ${all.length}, shortest ${Math.min(...lens).toFixed(1)} min, longest ${Math.max(...lens).toFixed(1)} min, average ${(lens.reduce((a, b) => a + b, 0) / lens.length).toFixed(1)} min
-  within 8–15 min: ${inTarget}/${all.length}; hard limits 4–18 min: ${lens.every((x) => x >= 4 && x <= 18) ? "all within" : "VIOLATED"}
+  within ${LESSON.targetMinMinutes}–${LESSON.targetMaxMinutes} min: ${inTarget}/${all.length}; none over ${LESSON.maxSeconds / 60} min: ${lens.every((x) => x <= LESSON.maxSeconds / 60) ? "all within" : "VIOLATED"}
   planning took ${((Date.now() - started) / 1000).toFixed(1)} s${chapterAlignment(all, meta.videos)}`)
   await disconnectMongo()
 }

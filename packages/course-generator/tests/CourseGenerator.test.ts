@@ -6,13 +6,13 @@ import { fakeCaptions, fakeLlm, fakeSource, fakeVideo, fakeYouTube, MIN, resetMo
 const VIDEO = "https://youtu.be/vidA0000001"
 const PLAYLIST = "https://www.youtube.com/playlist?list=PLfake00001"
 
-// A 40-minute video with captions and a 30-minute one without (but with chapters).
+// A 20-minute video with captions and a 15-minute one without (but with chapters).
 const videos = () => [
-  fakeVideo("vidA0000001", 40),
-  fakeVideo("vidB0000001", 30, [
+  fakeVideo("vidA0000001", 20),
+  fakeVideo("vidB0000001", 15, [
     { title: "Intro", startSeconds: 0 },
-    { title: "Deploying", startSeconds: 12 * MIN },
-    { title: "Wrap up", startSeconds: 24 * MIN },
+    { title: "Deploying", startSeconds: 6 * MIN },
+    { title: "Wrap up", startSeconds: 12 * MIN },
   ]),
 ]
 
@@ -20,7 +20,7 @@ function setup(source: SourceMeta, config: Partial<GeneratorConfig> = {}) {
   const youtube = fakeYouTube(source)
   vi.stubGlobal("fetch", youtube)
   const llm = fakeLlm()
-  const generator = new CourseGenerator({ youtubeApiKey: "key", models: [llm], transcriptProviders: [fakeCaptions({ vidA0000001: 40 })], ...config })
+  const generator = new CourseGenerator({ youtubeApiKey: "key", models: [llm], transcriptProviders: [fakeCaptions({ vidA0000001: 20 })], ...config })
   return { generator, llm, youtube }
 }
 
@@ -41,18 +41,18 @@ describe("generate", () => {
       prerequisites: ["JavaScript"],
       learningObjectives: ["Build an API"],
       thumbnailUrl: "https://i.ytimg.com/vidA0000001.jpg",
-      totalSeconds: 40 * MIN,
+      totalSeconds: 20 * MIN,
       source: { type: "video", youtubeId: "vidA0000001", url: "https://www.youtube.com/watch?v=vidA0000001", channelTitle: "Chan" },
       warnings: [],
     })
     expect(course.modules.map((m) => [m.position, m.title, m.learningObjectives])).toEqual([[1, "Getting started", ["Set up"]]])
     const lessons = course.modules[0]!.lessons
-    expect(lessons.map((l) => [l.position, l.startSeconds, l.endSeconds])).toEqual([[1, 0, 600], [2, 600, 1200], [3, 1200, 1800], [4, 1800, 2400]])
+    expect(lessons.map((l) => [l.position, l.startSeconds, l.endSeconds])).toEqual([[1, 0, 300], [2, 300, 600], [3, 600, 900], [4, 900, 1200]])
     expect(lessons[0]).toEqual({
       position: 1,
       videoId: "vidA0000001",
       startSeconds: 0,
-      endSeconds: 600,
+      endSeconds: 300,
       title: "Clean Topic 00:00:00",
       summary: "About 00:00:00",
       sourceQuality: "transcript",
@@ -93,21 +93,21 @@ describe("generate", () => {
   })
 
   it("keeps going when one lesson's notes fail", async () => {
-    const llm = fakeLlm({ notes: (planned) => { if (planned === "Topic 00:10:00") throw new LlmError("model down", false) } })
+    const llm = fakeLlm({ notes: (planned) => { if (planned === "Topic 00:05:00") throw new LlmError("model down", false) } })
     const { generator } = setup(fakeSource([videos()[0]!]), { models: [llm] })
     const course = await generator.generate({ url: VIDEO })
 
     const lessons = course.modules.flatMap((m) => m.lessons)
     expect(lessons.map((l) => l.notesStatus)).toEqual(["written", "failed", "written", "written"])
-    expect(lessons[1]).toMatchObject({ title: "Topic 00:10:00", notes: null })
+    expect(lessons[1]).toMatchObject({ title: "Topic 00:05:00", notes: null })
     expect(course.warnings).toEqual(["1 lesson has no notes because the AI failed. Rebuild to retry them."])
   })
 
   it("writes no notes where there is almost no speech", async () => {
-    // Captions only cover the first 10 minutes.
+    // Captions only cover the first 5 minutes.
     const partial: TranscriptProvider = {
       name: "yt",
-      fetch: async () => ({ language: "en", kind: "manual", chunks: Array.from({ length: 20 }, (_, i) => ({ text: `speech line number ${i} with some words`, offsetMs: i * 30_000 })) }),
+      fetch: async () => ({ language: "en", kind: "manual", chunks: Array.from({ length: 10 }, (_, i) => ({ text: `speech line number ${i} with some words`, offsetMs: i * 30_000 })) }),
     }
     const { generator, llm } = setup(fakeSource([videos()[0]!]), { transcriptProviders: [partial] })
     const course = await generator.generate({ url: VIDEO })
@@ -119,7 +119,7 @@ describe("generate", () => {
 
   it("still returns a course from chapters when the AI is down", async () => {
     const down = { id: "down", chat: async () => { throw new LlmError("down", false) } }
-    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 40)], "Video vidA0000001"), { models: [down] })
+    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 20)], "Video vidA0000001"), { models: [down] })
     const course = await generator.generate({ url: VIDEO })
 
     expect(course).toMatchObject({ title: "Video vidA0000001", description: "", level: "all-levels", prerequisites: [], learningObjectives: [] })
@@ -129,24 +129,24 @@ describe("generate", () => {
   })
 
   it("names a one-module course's module after the final title", async () => {
-    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 10)]))
+    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 4)]))
     const course = await generator.generate({ url: VIDEO })
     expect(course.modules.map((m) => m.title)).toEqual(["Express From Zero To Deployed"])
   })
 
   it("keeps the title and level it was given", async () => {
-    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 10)]))
+    const { generator } = setup(fakeSource([fakeVideo("vidA0000001", 4)]))
     const course = await generator.generate({ url: VIDEO, title: "  My course ", level: "advanced" })
     expect(course).toMatchObject({ title: "My course", level: "advanced", description: "Learn Express." })
     expect(course.modules.map((m) => m.title)).toEqual(["My course"])
   })
 
   it("asks for captions in the configured language, or else the video's own", async () => {
-    const own = fakeCaptions({ vidA0000001: 40 })
+    const own = fakeCaptions({ vidA0000001: 20 })
     await setup(fakeSource([videos()[0]!]), { transcriptProviders: [own] }).generator.generate({ url: VIDEO })
     expect(own.fetch).toHaveBeenCalledWith("vidA0000001", "en")
 
-    const german = fakeCaptions({ vidA0000001: 40 })
+    const german = fakeCaptions({ vidA0000001: 20 })
     await setup(fakeSource([videos()[0]!]), { transcriptProviders: [german], transcriptLanguage: "de" }).generator.generate({ url: VIDEO })
     expect(german.fetch).toHaveBeenCalledWith("vidA0000001", "de")
   })

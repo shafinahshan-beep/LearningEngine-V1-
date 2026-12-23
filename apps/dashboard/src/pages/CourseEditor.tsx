@@ -224,7 +224,7 @@ export function CourseEditor() {
                               <span className="block font-bold text-pretty">{l.title}</span>
                               <span className="tabular mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
                                 <span>{clock(l.startSeconds)} – {clock(l.endSeconds)}</span>
-                                <span>{length(l.endSeconds - l.startSeconds)}</span>
+                                <span>{clock(l.endSeconds - l.startSeconds)}</span>
                                 {multiVideo && <span className="max-w-[14rem] truncate">{videoById.get(l.videoId)?.title}</span>}
                                 <NotesBadge lesson={l} />
                                 <QuizBadge lesson={l} />

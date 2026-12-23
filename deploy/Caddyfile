@@ -30,7 +30,8 @@
 			X-Content-Type-Options "nosniff"
 			# Not "no-referrer": YouTube refuses to play embeds without a referrer.
 			Referrer-Policy "strict-origin-when-cross-origin"
-			Content-Security-Policy "default-src 'self'; img-src 'self' data: https://*.ytimg.com https://*.ggpht.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+			# The script is YouTube's player interface, which the lesson player controls videos with.
+			Content-Security-Policy "default-src 'self'; script-src 'self' https://www.youtube.com; img-src 'self' data: https://*.ytimg.com https://*.ggpht.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.youtube-nocookie.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 		}
 		try_files {path} /index.html
 		file_server

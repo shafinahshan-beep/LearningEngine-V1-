@@ -3,6 +3,7 @@ import { z } from "zod"
 import { COURSE_LEVELS } from "../levels.js"
 import { generateJson, LlmError, type LlmModel } from "../llm/index.js"
 import type { GeneratorLogger } from "../logger.js"
+import { MAX_OUTLINE_CHARS } from "../planning/rules.js"
 import { COURSE_SYSTEM } from "./prompts.js"
 
 const detailsSchema = z.object({
@@ -25,9 +26,12 @@ export async function writeCourseDetails(input: {
   models: LlmModel[]
   logger?: GeneratorLogger
 }): Promise<{ details: CourseDetails; model: string } | null> {
-  const outline = input.modules
-    .map((m, i) => `Module ${i + 1}: ${m.title}\n${m.lessons.map((l) => `  - ${l.title}${l.summary ? `: ${l.summary}` : ""}`).join("\n")}`)
-    .join("\n")
+  const outlineWith = (summaries: boolean) =>
+    input.modules
+      .map((m, i) => `Module ${i + 1}: ${m.title}\n${m.lessons.map((l) => `  - ${l.title}${summaries && l.summary ? `: ${l.summary}` : ""}`).join("\n")}`)
+      .join("\n")
+  const full = outlineWith(true)
+  const outline = full.length <= MAX_OUTLINE_CHARS ? full : outlineWith(false)
   try {
     const { value, model } = await generateJson({
       system: COURSE_SYSTEM,

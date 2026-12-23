@@ -115,14 +115,14 @@ describe("build failures the admin can act on", () => {
   })
 
   it("skips notes for lessons with almost no speech instead of inventing them", async () => {
-    // Captions only cover the first 10 minutes of a 40-minute video.
+    // Captions only cover the first 5 minutes of a 20-minute video.
     const partial: TranscriptProvider = {
       name: "yt",
-      fetch: async () => ({ language: "en", kind: "manual", chunks: Array.from({ length: 20 }, (_, i) => ({ text: `speech line number ${i} with some words`, offsetMs: i * 30_000 })) }),
+      fetch: async () => ({ language: "en", kind: "manual", chunks: Array.from({ length: 10 }, (_, i) => ({ text: `speech line number ${i} with some words`, offsetMs: i * 30_000 })) }),
     }
     const llm = fakeLlm()
     const courseId = await newCourse()
-    await buildCourse(courseId, { fetchSource: async () => fakeSource([fakeVideo("vidA0000001", 40)]), models: [llm], transcriptProviders: [partial] })
+    await buildCourse(courseId, { fetchSource: async () => fakeSource([fakeVideo("vidA0000001", 20)]), models: [llm], transcriptProviders: [partial] })
 
     const lessons = await Lesson.find({ courseId }).sort({ position: 1 })
     expect(lessons[0]!.notesStatus).toBe("written")

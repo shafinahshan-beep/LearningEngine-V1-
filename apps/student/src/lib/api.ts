@@ -125,6 +125,9 @@ export type Lesson = {
   position: number
   title: string
   summary: string
+  videoId: string
+  startSeconds: number
+  endSeconds: number
   durationSeconds: number
   embedUrl: string
   watchUrl: string

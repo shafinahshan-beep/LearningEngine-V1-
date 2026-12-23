@@ -3,7 +3,7 @@ import { z } from "zod"
 import { BadAnswer, generateJson, LlmError, type LlmModel } from "../llm/index.js"
 import type { GeneratorLogger } from "../logger.js"
 import { MODULES_SYSTEM } from "./prompts.js"
-import { MODULES } from "./rules.js"
+import { MAX_OUTLINE_CHARS, MODULES } from "./rules.js"
 import type { PlannedLesson } from "./types.js"
 
 export type PlannedModule = {
@@ -70,7 +70,7 @@ export function repairModules(proposed: ProposedModule[], count: number): Planne
   return out
 }
 
-/** Without the LLM: one module per video when that gives sensible sizes, otherwise runs of ~6 lessons. */
+/** Without the LLM: one module per video when that gives sensible sizes, otherwise runs of ~8 lessons. */
 export function fallbackModules(lessons: PlannedLesson[], videoTitles: Map<string, string>): PlannedModule[] {
   const byVideo: PlannedModule[] = []
   lessons.forEach((l, i) => {
@@ -103,7 +103,8 @@ export async function planModules(
   }
   if (opts.useLlm === false) return { modules: fallbackModules(lessons, opts.videoTitles), model: null }
 
-  const list = lessons.map((l, i) => `${i + 1}. ${l.title}${l.summary ? `: ${l.summary}` : ""}`).join("\n")
+  const full = lessons.map((l, i) => `${i + 1}. ${l.title}${l.summary ? `: ${l.summary}` : ""}`).join("\n")
+  const list = full.length <= MAX_OUTLINE_CHARS ? full : lessons.map((l, i) => `${i + 1}. ${l.title}`).join("\n")
   try {
     const { value, model } = await generateJson({
       system: MODULES_SYSTEM,

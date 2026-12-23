@@ -41,7 +41,7 @@ export function fakeCaptions(withCaptions: Record<string, number>): TranscriptPr
       return {
         language: "en",
         kind: "manual" as const,
-        chunks: Array.from({ length: minutes * 2 }, (_, i) => ({ text: `${videoId} line ${i}`, offsetMs: i * 30_000 })),
+        chunks: Array.from({ length: minutes * 2 }, (_, i) => ({ text: `${videoId} line ${i} of what the speaker says`, offsetMs: i * 30_000 })),
       }
     }),
   }
@@ -66,7 +66,7 @@ export function fakeLlm(hooks: Hooks = {}): LlmModel & { calls: Record<string, n
           const from = part ? secs(part[1]!) : 0
           const to = part ? secs(part[2]!) : secs(whole![1]!)
           const lessons = []
-          for (let s = from; s < to; s += 10 * MIN) lessons.push({ title: `Topic ${clock(s)}`, summary: `About ${clock(s)}`, start: clock(s), firstWords: "" })
+          for (let s = from; s < to; s += 5 * MIN) lessons.push({ title: `Topic ${clock(s)}`, summary: `About ${clock(s)}`, start: clock(s), firstWords: "" })
           return { text: JSON.stringify({ lessons }) }
         }
         case "course_modules": {

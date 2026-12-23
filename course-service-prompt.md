@@ -10,9 +10,9 @@ This is one module of a larger education platform. Build only this service and i
 
 **In scope**
 - Admin pastes a YouTube video or playlist URL → a course is generated in the background.
-- Long tutorials are split into lessons of 8–15 minutes, cut on topic boundaries, in the original teaching order.
+- Long tutorials are split into lessons of one topic each, usually 2–5 minutes, cut on topic boundaries, in the original teaching order.
 - Lessons are grouped into modules (sections) so a 10-hour tutorial reads as a structured course, not a flat list of 50 items.
-- Each lesson stores `videoId`, `startSeconds`, `endSeconds`, title, summary and study notes. The video is never downloaded or re-hosted; the frontend plays the slice with YouTube's embed player (`start`/`end`).
+- Each lesson stores `videoId`, `startSeconds`, `endSeconds`, title, summary and study notes. The video is never downloaded or re-hosted; the frontend streams the slice from YouTube and shows it as a separate short video, with its own title, length and timeline.
 - Admin reviews, edits, publishes or unpublishes courses.
 - Public read API for published courses.
 
@@ -121,24 +121,24 @@ interface TranscriptProvider {
 This is the most important step. Plan **per video**, and for long videos plan in **windows**.
 
 **Rules for a lesson**
-- One coherent topic, 8–15 minutes. A video under 12 minutes is one lesson; longer videos have at least `max(2, ceil(duration / 15 min))` lessons.
+- One coherent topic, 2–5 minutes. A video under 4 minutes is one lesson; longer videos have at least `ceil(duration / 5 min)` lessons.
 - Cut where the speaker moves to a new topic, never mid-explanation. If the video has chapters, cut on chapter starts.
 - Lessons are in order and cover the whole video with no gaps or overlaps.
 
 **Windows for long videos**
-- Planning a multi-hour transcript in one LLM call makes titles drift away from their timestamps. So split each video into ~30-minute planning windows, moving each window boundary onto a chapter start if one is within 3 minutes.
+- Planning a multi-hour transcript in one LLM call makes titles drift away from their timestamps. So split each video into ~15-minute planning windows, moving each window boundary onto a chapter start if one is within 2 minutes.
 - Plan the windows in parallel (max ~6 concurrent LLM calls per video). Each call receives only that window's transcript lines plus any chapters inside it, and is told "the first lesson starts at `<window start>`".
 
 **What the LLM returns:** only `{ lessons: [{ title, summary, startSeconds }] }` as strict JSON, validated with Zod. The model never returns end times.
 
 **Repair the plan in code (do not trust the model):**
 1. Sort by `startSeconds`, round to whole seconds, clamp into the window.
-2. Snap a start to a chapter start if one is within 90 seconds.
+2. Snap a start to a chapter start if one is within 30 seconds.
 3. Force the first lesson to start at the window start.
 4. Derive each `endSeconds` from the next lesson's start (last one ends at window/video end). This guarantees no gaps and no overlaps.
-5. Merge any piece shorter than 4 minutes into the lesson before it.
-6. After joining all windows, run the same cleanup across the seams.
-7. Any lesson still longer than 18 minutes gets re-planned on its own (one focused LLM call over just its range). If that still fails, split it evenly.
+5. Merge any piece shorter than 1 minute into the lesson before it.
+6. Where a window ends mid-topic, plan the two halves of that topic again together.
+7. Any lesson longer than 6 minutes gets re-planned on its own (one focused LLM call over just its range). If it is still over 8 minutes, split it evenly.
 8. If the response is invalid JSON or fails Zod, retry once with the validation error included; then fall back to the next configured model; then fall back to chapter-based or even splitting.
 
 Titles: specific, max ~8 words, in the video's own terms, no "Lesson 1" numbering. Summary: 1–2 sentences on what the learner will understand by the end.
@@ -149,13 +149,13 @@ Videos without transcripts: create one lesson per video (or split on chapters if
 
 ### 4.5 Group lessons into modules
 - One LLM call over the ordered list of lesson titles + summaries (not transcripts). It returns module boundaries (`startsAtLessonPosition`), module titles, descriptions and learning objectives.
-- Modules must keep lesson order (contiguous ranges only); aim for roughly 3–8 lessons per module.
-- Repair in code: sort, dedupe, force the first module to start at lesson 1. Fallback: one module per playlist video, or chapter groups, or groups of ~6 lessons.
+- Modules must keep lesson order (contiguous ranges only); aim for roughly 4–10 lessons per module.
+- Repair in code: sort, dedupe, force the first module to start at lesson 1. Fallback: one module per playlist video, or chapter groups, or groups of ~8 lessons.
 
 ### 4.6 Write lesson notes
 - One step per lesson, run in parallel with a concurrency limit. Skip lessons already `written` (idempotent retries).
 - Each call receives **only that lesson's transcript slice** (lines with `startSeconds <= t < endSeconds`), plus the course and lesson title. This keeps calls small, fast and focused.
-- Output (Zod-validated): overview, 2–6 sections of short bullets (code blocks allowed for programming tutorials), key terms, takeaways.
+- Output (Zod-validated): overview, 1–4 sections of short bullets (code blocks allowed for programming tutorials), key terms, takeaways.
 - Notes must only contain what the transcript says. No invented facts.
 - If every model fails for one lesson, mark it `notesStatus: failed` and continue; the course is still usable and the admin can retry that lesson.
 
@@ -221,7 +221,7 @@ Clean, professional React + Tailwind UI.
 - **Course review/editor**:
   - Course details form.
   - Modules with their lessons in order, showing title, time range (`1:02:10 – 1:14:30`), duration, source video, notes status, and a `metadata-only` badge where relevant.
-  - Lesson preview: embedded YouTube player limited to the lesson's start/end, plus the rendered notes.
+  - Lesson preview: the lesson as learners see it, a separate video limited to its topic, plus the rendered notes.
   - Edit titles, summaries, notes and time ranges; retry failed lessons; publish/unpublish; delete.
 
 ---
@@ -243,7 +243,7 @@ Do not build everything in one go. Work in phases and stop after each one so I c
 
 1. **Foundation**: monorepo, API skeleton, config, Mongo + Redis connections, models, admin auth, error handling, tests running.
 2. **YouTube + transcripts**: URL parsing, metadata, chapters, transcript provider, caching, manual upload. Verify with one real playlist.
-3. **Planning**: windows, LLM provider adapter, plan repair, modules. Verify on a 3+ hour tutorial that lessons are 8–15 minutes with no gaps/overlaps.
+3. **Planning**: windows, LLM provider adapter, plan repair, modules. Verify on a 3+ hour tutorial that lessons are mostly 2–5 minutes with no gaps/overlaps.
 4. **Notes + BullMQ pipeline**: idempotent steps, progress, build log, retries, rebuild.
 5. **REST API**: public + admin endpoints, docs, tests.
 6. **Dashboard**: login, generate + live build screen, review/editor, publish.

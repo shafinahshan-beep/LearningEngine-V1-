@@ -15,13 +15,13 @@ async function newCourse() {
   return course.id as string
 }
 
-// A 40-minute video with captions and a 30-minute one without (but with chapters).
+// A 20-minute video with captions and a 15-minute one without (but with chapters).
 const videos = () => [
-  fakeVideo("vidA0000001", 40),
-  fakeVideo("vidB0000001", 30, [
+  fakeVideo("vidA0000001", 20),
+  fakeVideo("vidB0000001", 15, [
     { title: "Intro", startSeconds: 0 },
-    { title: "Deploying", startSeconds: 12 * MIN },
-    { title: "Wrap up", startSeconds: 24 * MIN },
+    { title: "Deploying", startSeconds: 6 * MIN },
+    { title: "Wrap up", startSeconds: 12 * MIN },
   ]),
 ]
 
@@ -33,7 +33,7 @@ describe("buildCourse", () => {
   it("builds a full course: lessons, modules, notes, details", async () => {
     const courseId = await newCourse()
     const llm = fakeLlm()
-    const captions = fakeCaptions({ vidA0000001: 40 })
+    const captions = fakeCaptions({ vidA0000001: 20 })
     const result = await buildCourse(courseId, { fetchSource: async () => fakeSource(videos()), models: [llm], transcriptProviders: [captions] })
 
     const course = (await Course.findById(courseId))!
@@ -51,7 +51,7 @@ describe("buildCourse", () => {
 
     // Video A: planned by the model, notes written, titles cleaned by the notes step.
     const a = lessons.filter((l) => l.videoId === "vidA0000001")
-    expect(a.map((l) => [l.startSeconds, l.endSeconds])).toEqual([[0, 600], [600, 1200], [1200, 1800], [1800, 2400]])
+    expect(a.map((l) => [l.startSeconds, l.endSeconds])).toEqual([[0, 300], [300, 600], [600, 900], [900, 1200]])
     expect(a.every((l) => l.notesStatus === "written" && l.notes?.sections.length === 1)).toBe(true)
     expect(a[0]!.title).toBe("Clean Topic 00:00:00")
 
@@ -73,7 +73,7 @@ describe("buildCourse", () => {
 
   it("resumes after a crash without redoing finished steps", async () => {
     const courseId = await newCourse()
-    const captions = fakeCaptions({ vidA0000001: 40 })
+    const captions = fakeCaptions({ vidA0000001: 20 })
     const deps = { fetchSource: vi.fn(async () => fakeSource(videos())), transcriptProviders: [captions] }
 
     // The process dies while saving modules (a database error, not an AI failure).
@@ -94,8 +94,8 @@ describe("buildCourse", () => {
 
   it("keeps going when one lesson's notes fail, and warns about it", async () => {
     const courseId = await newCourse()
-    const llm = fakeLlm({ notes: (planned) => { if (planned === "Topic 00:10:00") throw new LlmError("model down", false) } })
-    await buildCourse(courseId, { fetchSource: async () => fakeSource([fakeVideo("vidA0000001", 40)]), models: [llm], transcriptProviders: [fakeCaptions({ vidA0000001: 40 })] })
+    const llm = fakeLlm({ notes: (planned) => { if (planned === "Topic 00:05:00") throw new LlmError("model down", false) } })
+    await buildCourse(courseId, { fetchSource: async () => fakeSource([fakeVideo("vidA0000001", 20)]), models: [llm], transcriptProviders: [fakeCaptions({ vidA0000001: 20 })] })
 
     const lessons = await Lesson.find({ courseId }).sort({ position: 1 })
     expect(lessons.map((l) => l.notesStatus)).toEqual(["written", "failed", "written", "written"])

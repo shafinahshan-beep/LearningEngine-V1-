@@ -64,25 +64,25 @@ const video = (durationSeconds: number, chapters: PlanVideo["chapters"] = []): P
 const lengths = (lessons: PlannedLesson[]) => lessons.map((l) => l.endSeconds - l.startSeconds)
 
 describe("planningWindows", () => {
-  it("cuts an 8-hour video into ~30-minute windows that tile it", () => {
+  it("cuts an 8-hour video into ~15-minute windows that tile it", () => {
     const windows = planningWindows(video(8 * HOUR))
-    expect(windows).toHaveLength(16)
+    expect(windows).toHaveLength(32)
     expect(windows[0]!.from).toBe(0)
     expect(windows.at(-1)!.to).toBe(8 * HOUR)
     windows.slice(1).forEach((w, i) => expect(w.from).toBe(windows[i]!.to))
   })
 
-  it("moves a cut onto a chapter start within 3 minutes", () => {
-    const windows = planningWindows(video(HOUR, [
+  it("moves a cut onto a chapter start within 2 minutes", () => {
+    const windows = planningWindows(video(30 * MIN, [
       { title: "a", startSeconds: 0 },
-      { title: "b", startSeconds: 28 * MIN },
-      { title: "c", startSeconds: 45 * MIN },
+      { title: "b", startSeconds: 14 * MIN },
+      { title: "c", startSeconds: 22 * MIN },
     ]))
-    expect(windows).toEqual([{ from: 0, to: 28 * MIN }, { from: 28 * MIN, to: HOUR }])
+    expect(windows).toEqual([{ from: 0, to: 14 * MIN }, { from: 14 * MIN, to: 30 * MIN }])
   })
 
   it("keeps a short video as one window", () => {
-    expect(planningWindows(video(20 * MIN))).toEqual([{ from: 0, to: 20 * MIN }])
+    expect(planningWindows(video(12 * MIN))).toEqual([{ from: 0, to: 12 * MIN }])
   })
 })
 
@@ -108,34 +108,34 @@ describe("repairPlan", () => {
     assertTiles(lessons, w)
   })
 
-  it("snaps starts to chapter starts within 90 seconds", () => {
+  it("snaps starts to chapter starts within 30 seconds, but not further", () => {
     const lessons = repairPlan(
       [
         { title: "A", summary: "", startSeconds: 600 },
-        { title: "B", summary: "", startSeconds: 1250 },
+        { title: "B", summary: "", startSeconds: 1300 },
+        { title: "C", summary: "", startSeconds: 2000 },
       ],
       "v",
       w,
-      [{ title: "ch", startSeconds: 1320 }]
+      [{ title: "near", startSeconds: 1320 }, { title: "far", startSeconds: 2060 }]
     )
-    expect(lessons[1]!.startSeconds).toBe(1320)
+    expect(lessons.map((l) => l.startSeconds)).toEqual([600, 1320, 2000])
   })
 
-  it("merges pieces under 4 minutes, including a short first piece", () => {
+  it("merges pieces under a minute, including a short first piece, and keeps a 2:13 topic", () => {
     const lessons = repairPlan(
       [
         { title: "Tiny intro", summary: "", startSeconds: 600 },
-        { title: "Real start", summary: "", startSeconds: 660 },
+        { title: "Real start", summary: "", startSeconds: 640 },
         { title: "Middle", summary: "", startSeconds: 1500 },
-        { title: "Blip", summary: "", startSeconds: 2300 },
-        { title: "End", summary: "", startSeconds: 2400 },
+        { title: "Blip", summary: "", startSeconds: 1633 },
+        { title: "End", summary: "", startSeconds: 1680 },
       ],
       "v",
       w
     )
-    expect(lessons.map((l) => l.title)).toEqual(["Real start", "Middle", "End"])
-    expect(lessons[0]!.startSeconds).toBe(600)
-    expect(Math.min(...lengths(lessons))).toBeGreaterThanOrEqual(240)
+    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["Real start", 600], ["Middle", 1500], ["End", 1680]])
+    expect(repairPlan([{ title: "A", summary: "", startSeconds: 600 }, { title: "Loops", summary: "", startSeconds: 1000 }, { title: "C", summary: "", startSeconds: 1133 }], "v", w)[1]).toMatchObject({ title: "Loops", startSeconds: 1000, endSeconds: 1133 })
   })
 
   it("survives an empty or nonsense proposal", () => {
@@ -203,25 +203,87 @@ describe("generateJson", () => {
 describe("planVideo", () => {
   const opts = (models: LlmModel[]) => ({ courseTitle: "Course", models })
 
-  it("joins short neighbouring lessons from the model into 8–15 minute ones", async () => {
-    const v = video(HOUR)
-    const { lessons } = await planVideo(v, transcript(HOUR), opts([fakePlanner(5 * MIN)]))
+  it("turns a 12-minute video into one short lesson per topic, each exactly as long as its topic", async () => {
+    const starts = ["00:00:00", "00:02:30", "00:04:43", "00:08:00"]
+    const model: LlmModel = { id: "m", chat: async () => ({ text: JSON.stringify({ lessons: starts.map((start, i) => ({ title: `Topic ${i + 1}`, summary: "", start, firstWords: "" })) }) }) }
+    const { lessons } = await planVideo(video(12 * MIN), transcript(12 * MIN), opts([model]))
+    expect(lessons.map((l) => [l.title, clock(l.endSeconds - l.startSeconds)])).toEqual([
+      ["Topic 1", "00:02:30"],
+      ["Topic 2", "00:02:13"],
+      ["Topic 3", "00:03:17"],
+      ["Topic 4", "00:04:00"],
+    ])
+  })
+
+  it("tells the model how many lessons to expect", async () => {
+    const asked: string[] = []
+    const planner = fakePlanner(3 * MIN)
+    const model: LlmModel = { id: "m", chat: (req) => { asked.push(req.user); return planner.chat(req) } }
+    await planVideo(video(12 * MIN), transcript(12 * MIN), opts([model]))
+    expect(asked[0]).toContain("Expect about 4 lessons, and make at least 3.")
+  })
+
+  it("joins neighbouring pieces from the model that are too short for a topic", async () => {
+    const { lessons } = await planVideo(video(HOUR), transcript(HOUR), opts([fakePlanner(70)]))
     assertTiles(lessons, { from: 0, to: HOUR })
-    expect(lengths(lessons).every((s) => s >= 8 * MIN && s <= 15 * MIN)).toBe(true)
-    expect(lessons[0]!.title).toBe("Topic at 0 · Topic at 300")
+    expect(lengths(lessons).every((s) => s >= 75 && s <= 5 * MIN)).toBe(true)
+    expect(lessons[0]!.title).toBe("Topic at 0 · Topic at 70")
     expect(lessons[0]!.summary).toBe("s s")
   })
 
-  it("plans a 3.5-hour tutorial into 8–15 minute lessons with no gaps or overlaps", async () => {
+  it("plans a 3.5-hour tutorial into short lessons with no gaps or overlaps", async () => {
     const v = video(3.5 * HOUR)
-    const planner = fakePlanner(10 * MIN)
+    const planner = fakePlanner(3 * MIN)
     const { lessons, stats } = await planVideo(v, transcript(v.durationSeconds), opts([planner]))
 
     assertTiles(lessons, { from: 0, to: v.durationSeconds })
-    expect(lessons).toHaveLength(21)
-    expect(lengths(lessons).every((s) => s >= 4 * MIN && s <= 18 * MIN)).toBe(true)
+    expect(lessons).toHaveLength(70)
+    expect(lengths(lessons).every((s) => s === 3 * MIN)).toBe(true)
     expect(stats).toEqual({ models: ["fake:planner"], fallbackWindows: 0, evenSplits: 0 })
-    expect(planner.calls).toBe(7) // one per 30-minute window
+    expect(planner.calls).toBe(14 + 13) // one per 15-minute window, and one per edge between them
+  })
+
+  /** Answers with fixed topics, whatever part of the video it is asked about, like a model that reads well. */
+  const reader = (topics: [title: string, start: number][], asked: { from: number; to: number }[] = []): LlmModel => ({
+    id: "reader",
+    chat: async ({ user }) => {
+      const w = windowFromPrompt(user)
+      asked.push(w)
+      const inside = topics.filter(([, start]) => start >= w.from && start < w.to)
+      if (inside[0]?.[1] !== w.from) inside.unshift(["Rest of something", w.from])
+      return { text: JSON.stringify({ lessons: inside.map(([title, start]) => ({ title, summary: "", start: clock(start), firstWords: "" })) }) }
+    },
+  })
+
+  it("puts a topic back together when the edge of a window cuts it in two", async () => {
+    const asked: { from: number; to: number }[] = []
+    const topics: [string, number][] = [0, 4, 8, 13, 17, 21, 26].map((m, i) => [`T${i + 1}`, m * MIN])
+    const { lessons } = await planVideo(video(30 * MIN), transcript(30 * MIN), opts([reader(topics, asked)]))
+    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual(topics) // T4 runs from 13 to 17, across the edge at 15
+    expect(asked).toEqual([{ from: 0, to: 15 * MIN }, { from: 15 * MIN, to: 30 * MIN }, { from: 13 * MIN, to: 17 * MIN }])
+  })
+
+  it("leaves a window edge alone when it is the start of a chapter", async () => {
+    const asked: { from: number; to: number }[] = []
+    const topics: [string, number][] = [0, 5, 10, 15, 20, 25].map((m, i) => [`T${i + 1}`, m * MIN])
+    await planVideo(video(30 * MIN, [{ title: "a", startSeconds: 0 }, { title: "b", startSeconds: 15 * MIN }]), transcript(30 * MIN), opts([reader(topics, asked)]))
+    expect(asked).toHaveLength(2)
+  })
+
+  it("looks again at a lesson over 6 minutes, and keeps it if it really is one topic", async () => {
+    const asked: { from: number; to: number }[] = []
+    const { lessons } = await planVideo(video(12 * MIN), transcript(12 * MIN), opts([reader([["A", 0], ["Long one", 5 * MIN]], asked)]))
+    expect(asked).toEqual([{ from: 0, to: 12 * MIN }, { from: 5 * MIN, to: 12 * MIN }])
+    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["A", 0], ["Long one", 5 * MIN]])
+  })
+
+  it("keeps the first plan when planning a stretch again fails", async () => {
+    const good = reader([["A", 0], ["B", 5 * MIN]])
+    let calls = 0
+    const model: LlmModel = { id: "m", chat: async (req) => { if (++calls > 1) throw new LlmError("down", false); return good.chat(req) } }
+    const { lessons, stats } = await planVideo(video(12 * MIN), transcript(12 * MIN), opts([model]))
+    expect(lessons.map((l) => l.title)).toEqual(["A", "B"])
+    expect(stats.fallbackWindows).toBe(0)
   })
 
   it("re-plans lessons that come back too long, then splits evenly as a last resort", async () => {
@@ -230,23 +292,23 @@ describe("planVideo", () => {
     const { lessons, stats } = await planVideo(v, transcript(v.durationSeconds), opts([lazy]))
 
     assertTiles(lessons, { from: 0, to: HOUR })
-    expect(Math.max(...lengths(lessons))).toBeLessThanOrEqual(18 * MIN)
+    expect(Math.max(...lengths(lessons))).toBeLessThanOrEqual(8 * MIN)
     expect(stats.evenSplits).toBeGreaterThan(0)
   })
 
   it("falls back to chapters when every model fails", async () => {
-    const chapters = [0, 12, 25, 40, 52].map((m, i) => ({ title: `Chapter ${i + 1}`, startSeconds: m * MIN }))
-    const v = video(HOUR, chapters)
-    const { lessons, stats } = await planVideo(v, transcript(HOUR), opts([failing()]))
+    const chapters = [0, 4, 9, 15, 22].map((m, i) => ({ title: `Chapter ${i + 1}`, startSeconds: m * MIN }))
+    const v = video(28 * MIN, chapters)
+    const { lessons, stats } = await planVideo(v, transcript(28 * MIN), opts([failing()]))
 
-    assertTiles(lessons, { from: 0, to: HOUR })
+    assertTiles(lessons, { from: 0, to: 28 * MIN })
     expect(lessons.map((l) => l.title)).toEqual(["Chapter 1", "Chapter 2", "Chapter 3", "Chapter 4", "Chapter 5"])
     expect(stats.fallbackWindows).toBeGreaterThan(0)
   })
 
   it("continues the chapter in a window that starts mid-chapter when only some windows fall back", async () => {
-    const chapters = [0, 12, 25, 40, 52].map((m, i) => ({ title: `Chapter ${i + 1}`, startSeconds: m * MIN }))
-    const v = video(HOUR, chapters)
+    const chapters = [0, 6, 12, 20, 25].map((m, i) => ({ title: `Chapter ${i + 1}`, startSeconds: m * MIN }))
+    const v = video(30 * MIN, chapters)
     // Answers the first window, fails the second.
     let call = 0
     const halfDown: LlmModel = {
@@ -254,11 +316,11 @@ describe("planVideo", () => {
       chat: async (req) => {
         if (call++ > 0 && !req.followUp) throw new LlmError("down", false)
         if (req.followUp) throw new LlmError("down", false)
-        return { text: JSON.stringify({ lessons: [{ title: "Setup", summary: "", start: "00:00:00", firstWords: "" }, { title: "Basics", summary: "", start: "00:15:00", firstWords: "" }] }) }
+        return { text: JSON.stringify({ lessons: [{ title: "Setup", summary: "", start: "00:00:00", firstWords: "" }, { title: "Basics", summary: "", start: "00:07:00", firstWords: "" }] }) }
       },
     }
-    const { lessons, stats } = await planVideo(v, transcript(HOUR), opts([halfDown]))
-    assertTiles(lessons, { from: 0, to: HOUR })
+    const { lessons, stats } = await planVideo(v, transcript(30 * MIN), opts([halfDown]))
+    assertTiles(lessons, { from: 0, to: 30 * MIN })
     expect(stats.fallbackWindows).toBe(1)
     expect(lessons.map((l) => l.title)).toContain("Chapter 3 (continued)")
     expect(lessons.map((l) => l.title)).not.toContain("Big tutorial")
@@ -266,25 +328,25 @@ describe("planVideo", () => {
 
   it("plans a video without a transcript from its chapters, marked metadata-only, without calling the LLM", async () => {
     const model = failing()
-    const v = video(40 * MIN, [0, 15, 28].map((m, i) => ({ title: `Part ${i}`, startSeconds: m * MIN })))
+    const v = video(20 * MIN, [0, 6, 13].map((m, i) => ({ title: `Part ${i}`, startSeconds: m * MIN })))
     const { lessons } = await planVideo(v, "", opts([model]))
 
-    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["Part 0", 0], ["Part 1", 900], ["Part 2", 1680]])
+    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["Part 0", 0], ["Part 1", 360], ["Part 2", 780]])
     expect(lessons.every((l) => l.sourceQuality === "metadata-only")).toBe(true)
     expect(model.chat).not.toHaveBeenCalled()
   })
 
   it("splits a long video with no transcript and no chapters evenly", async () => {
     const { lessons } = await planVideo(video(HOUR), "", opts([]))
-    expect(lessons).toHaveLength(4)
-    expect(lengths(lessons)).toEqual([900, 900, 900, 900])
+    expect(lessons).toHaveLength(12)
+    expect(lengths(lessons).every((s) => s === 5 * MIN)).toBe(true)
   })
 
-  it("keeps a video under 12 minutes as one lesson", async () => {
-    const v = video(10 * MIN)
-    const { lessons } = await planVideo(v, transcript(v.durationSeconds), opts([fakePlanner(5 * MIN)]))
+  it("keeps a video under 4 minutes as one lesson", async () => {
+    const v = video(3 * MIN)
+    const { lessons } = await planVideo(v, transcript(v.durationSeconds), opts([fakePlanner(MIN)]))
     expect(lessons).toHaveLength(1)
-    expect([lessons[0]!.startSeconds, lessons[0]!.endSeconds]).toEqual([0, 600])
+    expect([lessons[0]!.startSeconds, lessons[0]!.endSeconds]).toEqual([0, 180])
   })
 })
 
@@ -305,34 +367,35 @@ describe("resolveStart", () => {
 describe("planVideo rejects a lesson placed at the end of the window", () => {
   it("sends it back, and accepts the corrected answer", async () => {
     const replies = [
-      { lessons: [{ title: "Comments", summary: "", start: "00:00:00", firstWords: "" }, { title: "Files", summary: "", start: "00:20:00", firstWords: "" }] },
-      { lessons: [{ title: "Comments", summary: "", start: "00:00:00", firstWords: "" }, { title: "Files", summary: "", start: "00:10:00", firstWords: "" }] },
+      { lessons: [{ title: "Comments", summary: "", start: "00:00:00", firstWords: "" }, { title: "Files", summary: "", start: "00:12:00", firstWords: "" }] },
+      { lessons: [{ title: "Comments", summary: "", start: "00:00:00", firstWords: "" }, { title: "Files", summary: "", start: "00:06:00", firstWords: "" }] },
     ]
     const asked: string[] = []
     const model: LlmModel = { id: "m", chat: async (req) => { if (req.followUp) asked.push(req.followUp.user); return { text: JSON.stringify(replies.shift()) } } }
-    const { lessons } = await planVideo(video(20 * MIN), transcript(20 * MIN), { courseTitle: "C", models: [model] })
+    const { lessons } = await planVideo(video(12 * MIN), transcript(12 * MIN), { courseTitle: "C", models: [model] })
     expect(asked[0]).toMatch(/"Files" starts at the very end/)
-    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["Comments", 0], ["Files", 600]])
+    expect(lessons.map((l) => [l.title, l.startSeconds])).toEqual([["Comments", 0], ["Files", 360]])
   })
 })
 
 describe("groupChapters", () => {
   const ch = (mins: number[]) => mins.map((m) => ({ title: `C${m}`, summary: "", startSeconds: m * MIN }))
 
-  it("joins short neighbouring chapters until about 8 minutes, never over 15", () => {
-    // 0-3, 3-6, 6-10, 10-25 (15 min alone), 25-29, 29-33, 33-36, 36-40, 40-60
-    const grouped = groupChapters(ch([0, 3, 6, 10, 25, 29, 33, 36, 40]), 60 * MIN)
+  it("joins chapters under 75 seconds with the next, never over 5 minutes, and leaves the rest alone", () => {
+    // 0-1, 1-3, 3-5.5, 5.5-10, 10-11, 11-15.5 (too long to join), 15.5-20
+    const grouped = groupChapters(ch([0, 1, 3, 5.5, 10, 11, 15.5]), 20 * MIN)
     expect(grouped.map((g) => [g.title, g.startSeconds / MIN])).toEqual([
-      ["C0 · C3 · C6", 0],
+      ["C0 · C1", 0],
+      ["C3", 3],
+      ["C5.5", 5.5],
       ["C10", 10],
-      ["C25 · C29", 25],
-      ["C33 · C36", 33],
-      ["C40", 40],
+      ["C11", 11],
+      ["C15.5", 15.5],
     ])
   })
 
   it("names groups of four or more by their first chapter", () => {
-    expect(groupChapters(ch([0, 1, 2, 3, 4]), 9 * MIN)[0]!.title).toBe("C0 and 4 more")
+    expect(groupChapters(ch([0, 0.3, 0.6, 0.9, 1.2]), 4 * MIN)[0]!.title).toBe("C0 and 4 more")
   })
 })
 
@@ -357,8 +420,8 @@ describe("modules", () => {
   it("merges one-lesson modules and splits oversized ones", () => {
     expect(repairModules([m(1), m(2), m(3)], 8).map((r) => [r.fromPosition, r.toPosition])).toEqual([[1, 2], [3, 8]])
     expect(repairModules([m(1), m(2)], 8).map((r) => [r.fromPosition, r.toPosition])).toEqual([[1, 8]])
-    const big = repairModules([m(1, "Everything")], 25)
-    expect(big.map((r) => [r.fromPosition, r.toPosition])).toEqual([[1, 8], [9, 17], [18, 25]])
+    const big = repairModules([m(1, "Everything")], 30)
+    expect(big.map((r) => [r.fromPosition, r.toPosition])).toEqual([[1, 10], [11, 20], [21, 30]])
     expect(big[1]!.title).toBe("Everything (part 2)")
   })
 
@@ -372,14 +435,14 @@ describe("modules", () => {
     ])
   })
 
-  it("falls back to groups of about six for a single long video", () => {
-    const modules = fallbackModules(lessons(30), new Map())
+  it("falls back to groups of about eight for a single long video", () => {
+    const modules = fallbackModules(lessons(40), new Map())
     expect(modules).toHaveLength(5)
-    expect(modules.at(-1)!.toPosition).toBe(30)
+    expect(modules.at(-1)!.toPosition).toBe(40)
   })
 
   it("numbers fixed-size fallback modules", () => {
-    expect(fallbackModules(lessons(12), new Map()).map((m) => m.title)).toEqual(["Section 1", "Section 2"])
+    expect(fallbackModules(lessons(16), new Map()).map((m) => m.title)).toEqual(["Section 1", "Section 2"])
   })
 
   it("asks the model and repairs its answer", async () => {
@@ -390,6 +453,17 @@ describe("modules", () => {
     const { modules, model: used } = await planModules(lessons(12), { courseTitle: "C", videoTitles: new Map(), models: [model] })
     expect(used).toBe("fake:modules")
     expect(modules.map((x) => [x.fromPosition, x.toPosition, x.title])).toEqual([[1, 4, "Basics"], [5, 8, "Routing"], [9, 12, "Deploy"]])
+  })
+
+  it("leaves out the summaries of a very long course, so the list still fits the model", async () => {
+    let asked = ""
+    const model: LlmModel = { id: "m", chat: async (req) => { asked = req.user; return { text: JSON.stringify({ modules: [m(1), m(200)] }) } } }
+    const long = lessons(400).map((l) => ({ ...l, summary: "What the learner will understand. ".repeat(4) }))
+    await planModules(long, { courseTitle: "C", videoTitles: new Map(), models: [model] })
+    expect(asked).toContain("400. L400")
+    expect(asked).not.toContain("What the learner")
+    await planModules(long.slice(0, 50), { courseTitle: "C", videoTitles: new Map(), models: [model] })
+    expect(asked).toContain("50. L50: What the learner")
   })
 
   it("makes a short course a single module without asking the model", async () => {

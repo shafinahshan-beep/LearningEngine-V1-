@@ -1,18 +1,19 @@
+import { clock, LessonPlayer } from "@learning-engine/lesson-player"
 import { useQuery } from "@tanstack/react-query"
 import { useEffect, useRef } from "react"
-import { Link, useNavigate, useParams } from "react-router"
+import { Link, useLocation, useNavigate, useParams } from "react-router"
 
 import { KeyTerms, NotesView } from "../components/NotesView"
 import { Quiz } from "../components/Quiz"
 import { cx, isMissing, LoadError, Loading, primaryButton, quietButton, Tick } from "../components/ui"
 import { setDone, useProgress, visit } from "../lib/account"
 import { api, type Course } from "../lib/api"
-import { length } from "../lib/time"
 import { NotFound } from "./NotFound"
 
 export function LessonPage() {
   const { slug = "", position = "" } = useParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const { data: lesson, error, refetch } = useQuery({ queryKey: ["lesson", slug, position], queryFn: () => api.lesson(slug, position) })
   const { data: course } = useQuery({ queryKey: ["course", slug], queryFn: () => api.course(slug) })
   const progress = useProgress()
@@ -29,9 +30,10 @@ export function LessonPage() {
   const courseUrl = `/courses/${lesson.course.slug}`
   const done = new Set(progress[lesson.course.id]?.done)
   const isDone = done.has(lesson.id)
-  const finish = () => {
+  const nextTitle = course?.modules.flatMap((m) => m.lessons).find((l) => l.position === lesson.nextPosition)?.title
+  const finish = (playNext = false) => {
     void setDone(lesson.course.id, lesson.id, true)
-    void navigate(lesson.nextPosition ? `${courseUrl}/lessons/${lesson.nextPosition}` : courseUrl)
+    void navigate(lesson.nextPosition ? `${courseUrl}/lessons/${lesson.nextPosition}` : courseUrl, { state: { play: playNext } })
   }
 
   return (
@@ -41,16 +43,15 @@ export function LessonPage() {
         <div className="page">
           <Link to={courseUrl} className="inline-block py-3 text-white/75 underline-offset-4 hover:text-white hover:underline">{lesson.course.title}</Link>
           <div className="grid gap-5 lg:grid-cols-[1fr_20rem]">
-            <div className="-mx-4 aspect-video self-start overflow-hidden bg-black sm:mx-0 sm:rounded-lg">
-              <iframe
+            <div className="-mx-4 self-start overflow-hidden bg-black sm:mx-0 sm:rounded-lg">
+              <LessonPlayer
                 key={lesson.id}
-                src={lesson.embedUrl}
-                title={`Video for lesson ${lesson.position}: ${lesson.title}`}
-                className="size-full"
-                allow="accelerometer; encrypted-media; gyroscope; picture-in-picture"
-                // YouTube refuses to play embeds that don't say which site they are on.
-                referrerPolicy="strict-origin-when-cross-origin"
-                allowFullScreen
+                videoId={lesson.videoId}
+                startSeconds={lesson.startSeconds}
+                endSeconds={lesson.endSeconds}
+                title={lesson.title}
+                startNow={(location.state as { play?: boolean } | null)?.play === true}
+                next={{ label: lesson.nextPosition ? "Play next lesson" : "Finish the course", title: nextTitle, onSelect: () => finish(true) }}
               />
             </div>
             {course && <LessonList course={course} current={lesson.id} done={done} />}
@@ -60,7 +61,7 @@ export function LessonPage() {
 
       <div className="page grid gap-10 py-8 sm:py-10 lg:grid-cols-[1fr_20rem]">
         <article className="min-w-0 max-w-[68ch]">
-          <p className="tabular text-muted">Lesson {lesson.position} of {lesson.course.lessonCount}, {length(lesson.durationSeconds)}</p>
+          <p className="tabular text-muted">Lesson {lesson.position} of {lesson.course.lessonCount}, {clock(lesson.durationSeconds)}</p>
           <h1 className="mt-1 text-3xl leading-tight font-bold sm:text-4xl">{lesson.title}</h1>
           <button type="button" aria-pressed={isDone} aria-label="Mark as finished" onClick={() => void setDone(lesson.course.id, lesson.id, !isDone)} className="mt-4 inline-flex items-center gap-2.5 font-bold hover:text-accent-strong">
             <Tick done={isDone} />
@@ -86,7 +87,7 @@ export function LessonPage() {
 
           <nav aria-label="Lesson" className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
             {lesson.previousPosition ? <Link to={`${courseUrl}/lessons/${lesson.previousPosition}`} className={quietButton}>Previous lesson</Link> : <Link to={courseUrl} className={quietButton}>Course overview</Link>}
-            <button type="button" className={primaryButton} onClick={finish}>{lesson.nextPosition ? (isDone ? "Next lesson" : "Finish and go to next") : "Finish the course"}</button>
+            <button type="button" className={primaryButton} onClick={() => finish()}>{lesson.nextPosition ? (isDone ? "Next lesson" : "Finish and go to next") : "Finish the course"}</button>
           </nav>
         </article>
         <aside className="hidden lg:block">{lesson.notes && lesson.notes.keyTerms.length > 0 && <KeyTerms terms={lesson.notes.keyTerms} />}</aside>
