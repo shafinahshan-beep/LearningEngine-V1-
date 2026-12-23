@@ -2,10 +2,12 @@ import type { Request, Response } from "express"
 import type { z } from "zod"
 
 import { clearSessionCookie, sessionToken, setSessionCookie } from "../middleware/student.js"
+import * as certificates from "../services/certificate.service.js"
 import * as progress from "../services/progress.service.js"
 import * as students from "../services/student.service.js"
 import { ok } from "../utils/response.js"
 import type {
+  certificateBody,
   changeEmailBody,
   changePasswordBody,
   confirmEmailBody,
@@ -96,4 +98,13 @@ export async function recordLesson(req: Request, res: Response) {
 
 export async function mergeProgress(req: Request, res: Response) {
   ok(res, await progress.mergeProgress(req.student!.id, req.body as ProgressMap))
+}
+
+export async function listCertificates(req: Request, res: Response) {
+  ok(res, await certificates.listCertificates(req.student!.id))
+}
+
+export async function issueCertificate(req: Request, res: Response) {
+  const { courseId } = res.locals.validated.params as z.infer<typeof progressParams>
+  ok(res, await certificates.issueCertificate(req.student!.id, courseId, (req.body as z.infer<typeof certificateBody>).name))
 }

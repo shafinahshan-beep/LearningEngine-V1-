@@ -2,7 +2,7 @@ import { Link } from "react-router"
 
 import { Message, primaryButton } from "../components/ui"
 
-export function NotFound({ what = "page" }: { what?: "page" | "course" | "lesson" }) {
+export function NotFound({ what = "page" }: { what?: "page" | "course" | "lesson" | "certificate" }) {
   return (
     <div className="page">
       <title>Not found | Learning Engine</title>

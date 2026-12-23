@@ -5,6 +5,7 @@ import { studentEmailLimiter, studentLimiter, studentPasswordLimiter, studentSig
 import { loadStudent, noStore, requireStudent, sameOriginOnly } from "../middleware/student.js"
 import { validate } from "../middleware/validate.js"
 import {
+  certificateBody,
   changeEmailBody,
   changePasswordBody,
   confirmEmailBody,
@@ -41,3 +42,5 @@ studentRoutes.delete("/account", studentPasswordLimiter, validate(deleteAccountB
 studentRoutes.get("/progress", controller.getProgress)
 studentRoutes.post("/progress/merge", validate(mergeBody), controller.mergeProgress)
 studentRoutes.patch("/progress/:courseId", validate(progressParams, "params"), validate(progressBody), controller.recordLesson)
+studentRoutes.get("/certificates", controller.listCertificates)
+studentRoutes.post("/certificates/:courseId", validate(progressParams, "params"), validate(certificateBody), controller.issueCertificate)

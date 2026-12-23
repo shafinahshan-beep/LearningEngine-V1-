@@ -8,7 +8,7 @@ export function Layout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-lg focus:bg-surface focus:px-4 focus:py-2">Skip to content</a>
-      <header className="on-stage bg-ink text-white">
+      <header className="print:hidden on-stage bg-ink text-white">
         <div className="page flex h-16 items-center justify-between">
           <Link to="/" className="font-display flex items-center gap-3 text-lg font-bold">
             <span className="flex gap-0.5" aria-hidden>
@@ -48,7 +48,7 @@ function AccountLink() {
 function Notice() {
   const text = useNotice()
   return (
-    <div role="alert" className="on-stage fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg">
+    <div role="alert" className="print:hidden on-stage fixed inset-x-4 bottom-4 z-40 mx-auto max-w-lg">
       {text && (
         <div className="flex items-center justify-between gap-4 rounded-xl bg-ink px-5 py-3.5 text-white ring-1 ring-white/20">
           <p>{text}</p>

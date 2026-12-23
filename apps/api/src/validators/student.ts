@@ -9,7 +9,9 @@ const newPassword = z
   .refine((p) => Buffer.byteLength(p) <= 72, "Use a shorter password (up to 72 characters)")
 const password = z.string().min(1, "Enter your password").max(200)
 
-export const signUpBody = z.object({ name: z.string().trim().min(1, "Enter your name").max(80), email, password: newPassword })
+const name = z.string().trim().min(1, "Enter your name").max(80, "Use at most 80 characters")
+
+export const signUpBody = z.object({ name, email, password: newPassword })
 export const signInBody = z.object({ email, password })
 export const changePasswordBody = z.object({ currentPassword: password, newPassword })
 export const forgotPasswordBody = z.object({ email })
@@ -18,6 +20,9 @@ export const resetPasswordBody = z.object({ token, password: newPassword })
 export const confirmEmailBody = z.object({ token })
 export const changeEmailBody = z.object({ email, password })
 export const deleteAccountBody = z.object({ password })
+
+export const certificateBody = z.object({ name })
+export const certificateParams = z.object({ code: z.string().regex(/^[a-f0-9]{24}$/, "Not a valid certificate code") })
 
 export const progressParams = z.object({ courseId: objectId })
 /** Without `done`: the lesson was opened. With it: the lesson was marked finished or unfinished. */

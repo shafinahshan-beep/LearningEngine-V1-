@@ -61,11 +61,15 @@ export const api = {
   deleteAccount: (body: { password: string }) => send<null>("DELETE", "/account", body),
   progress: () => send<Progress>("GET", "/progress"),
   mergeProgress: (local: Progress) => send<Progress>("POST", "/progress/merge", local),
+  certificates: () => send<Certificate[]>("GET", "/certificates"),
+  claimCertificate: (courseId: string, name: string) => send<Certificate>("POST", `/certificates/${ref(courseId)}`, { name }),
+  certificate: (code: string) => request<Certificate & { courseSlug: string | null }>(`/certificates/${ref(code)}`).then((r) => r.data),
   recordLesson: (courseId: string, lessonId: string, done?: boolean) => send<null>("PATCH", `/progress/${ref(courseId)}`, { lessonId, done }),
 }
 
 /** `unconfirmed`: ask the learner to confirm their email address. */
 export type Student = { id: string; name: string; email: string; unconfirmed: boolean }
+export type Certificate = { code: string; courseId: string; name: string; courseTitle: string; lessonSeconds: number[]; issuedAt: string }
 export type PageMeta = { page: number; limit: number; total: number; pages: number }
 export type Category = { name: string; courseCount: number }
 export type Level = "beginner" | "intermediate" | "advanced" | "all-levels"

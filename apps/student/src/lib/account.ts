@@ -45,16 +45,34 @@ export function useProgress(): Progress {
   return (student && account.data) || local
 }
 
+const certificatesQuery = (studentId: string) => queryOptions({ queryKey: ["certificates", studentId], queryFn: api.certificates })
+
+/** The signed-in student's certificates; undefined while signed out or loading. */
+export function useCertificates() {
+  const student = useStudent()
+  return useQuery({ ...certificatesQuery(student?.id ?? ""), enabled: Boolean(student) }).data
+}
+
+export async function claimCertificate(studentId: string, courseId: string, name: string) {
+  await sending // The last lesson may have been finished a moment ago.
+  const certificate = await api.claimCertificate(courseId, name)
+  await queryClient.invalidateQueries({ queryKey: certificatesQuery(studentId).queryKey })
+  return certificate
+}
+
 // Other tabs share the session cookie, so they must notice when it changes hands.
 const tabs = typeof BroadcastChannel === "undefined" ? null : new BroadcastChannel("learning-engine-account")
 tabs?.addEventListener("message", () => {
   queryClient.removeQueries({ queryKey: ["progress"] })
+  queryClient.removeQueries({ queryKey: ["certificates"] })
   void queryClient.invalidateQueries({ queryKey: ["me"] })
 })
 
 function setStudent(student: Student | null) {
   queryClient.setQueryData(meQuery.queryKey, student)
-  if (!student) queryClient.removeQueries({ queryKey: ["progress"] })
+  if (student) return
+  queryClient.removeQueries({ queryKey: ["progress"] })
+  queryClient.removeQueries({ queryKey: ["certificates"] })
 }
 
 async function enter(student: Student) {

@@ -1,4 +1,5 @@
 export * from "./admin.js"
+export * from "./certificate.js"
 export * from "./course.js"
 export * from "./courseModule.js"
 export * from "./generationLog.js"

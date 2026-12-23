@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto"
 
 import { env } from "../config/env.js"
-import { EmailToken, Progress, Student, StudentSession } from "../models/index.js"
+import { Certificate, EmailToken, Progress, Student, StudentSession } from "../models/index.js"
 import { HttpError } from "../utils/httpError.js"
 import { hashPassword, passwordMatches } from "./auth.service.js"
 import { inBackground, mailEnabled, mailer, sendInBackground } from "./mail.service.js"
@@ -206,6 +206,6 @@ export async function confirmEmail(token: string) {
 
 export async function deleteAccount(studentId: string, password: string) {
   const student = await confirmPassword(studentId, password)
-  await Promise.all([StudentSession.deleteMany({ studentId }), EmailToken.deleteMany({ studentId }), Progress.deleteMany({ studentId })])
+  await Promise.all([StudentSession.deleteMany({ studentId }), EmailToken.deleteMany({ studentId }), Progress.deleteMany({ studentId }), Certificate.deleteMany({ studentId })])
   await student.deleteOne()
 }

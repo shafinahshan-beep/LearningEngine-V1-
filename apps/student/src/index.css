@@ -62,3 +62,20 @@
     padding-inline: 2rem;
   }
 }
+
+/* Only certificates are meant for paper: one landscape page, with the strip's colour kept. */
+@page {
+  size: A4 landscape;
+  margin: 12mm;
+}
+@media print {
+  html {
+    background: white;
+  }
+  .certificate {
+    min-height: 0;
+    height: 180mm;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
+}

@@ -1,8 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link, useParams } from "react-router"
 
+import { CertificateOffer } from "../components/CertificateOffer"
 import { CourseStrip } from "../components/Strip"
-import { isMissing, LoadError, Loading, primaryButton, Tick } from "../components/ui"
+import { isMissing, LoadError, Loading, primaryButton, quietButton, Tick } from "../components/ui"
 import { useProgress } from "../lib/account"
 import { api, LEVELS } from "../lib/api"
 import { resumeLesson } from "../lib/progress"
@@ -42,11 +43,12 @@ export function CoursePage() {
         <>
           <div className="mt-8"><CourseStrip course={course} done={done} current={started ? next?.id : undefined} /></div>
           <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-3">
-            <Link to={`/courses/${course.slug}/lessons/${target.position}`} className={primaryButton}>
+            <Link to={`/courses/${course.slug}/lessons/${target.position}`} className={next ? primaryButton : quietButton}>
               {!next ? "Start again" : started ? `Continue with lesson ${target.position}` : "Start the course"}
             </Link>
             {started && <span className="tabular text-muted">{next ? `${doneCount} of ${lessons(all.length)} finished` : "You've finished this course"}</span>}
           </div>
+          <CertificateOffer courseId={course.id} finished={!next} />
         </>
       )}
 

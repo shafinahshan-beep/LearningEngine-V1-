@@ -72,6 +72,10 @@ One lesson with its notes:
 
 `quiz` is a list of `{ question, choices: string[], answer, explanation }`, where `answer` is the index of the right choice. It is empty unless an admin approved the lesson's quiz. The answers are public: it is a self-check, not a test.
 
+### `GET /certificates/:code`
+
+The certificate behind a public link: `{ code, courseId, name, courseTitle, lessonSeconds, issuedAt, courseSlug }`. `lessonSeconds` is the length of every lesson; `courseSlug` is `null` when the course isn't published. 404 if there is none, or its owner deleted their account. Never cached.
+
 ## Auth
 
 ### `POST /auth/login`
@@ -100,10 +104,12 @@ Limits per IP: 120 requests a minute, 10 failed password attempts per 15 minutes
 | POST | `/student/email` | `{ email, password }` | `null`; emails a link to the new address, which counts once it is opened |
 | POST | `/student/email/resend` | | `null`; a new link for the current address |
 | POST | `/student/email/confirm` | `{ token }` | `{ email }`; no session needed |
-| DELETE | `/student/account` | `{ password }` | `null`; deletes the account and its progress |
+| DELETE | `/student/account` | `{ password }` | `null`; deletes the account, its progress and its certificates |
 | GET | `/student/progress` | | `{ [courseId]: { done: lessonId[], last: lessonId \| null, at } }` (`at` in ms) |
 | PATCH | `/student/progress/:courseId` | `{ lessonId, done? }` | `null`; without `done` the lesson was only opened |
 | POST | `/student/progress/merge` | the same shape as `GET /student/progress` | The combined progress |
+| GET | `/student/certificates` | | The student's certificates, newest first |
+| POST | `/student/certificates/:courseId` | `{ name }` | The certificate; 409 `NOT_FINISHED` until every current lesson is finished. Asking again returns the first one unchanged |
 
 A student is `{ id, name, email, unconfirmed }`; `unconfirmed` means the site should ask them to confirm their address.
 

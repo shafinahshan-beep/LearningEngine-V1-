@@ -1,9 +1,11 @@
 import type { Request, Response } from "express"
 import type { z } from "zod"
 
+import { findCertificate } from "../services/certificate.service.js"
 import * as courses from "../services/course.service.js"
 import { ok } from "../utils/response.js"
 import type { courseRefParams, lessonRefParams, publicListQuery } from "../validators/course.js"
+import type { certificateParams } from "../validators/student.js"
 
 /**
  * Published content changes rarely. Clients and CDNs may cache for a minute and serve a stale copy
@@ -37,4 +39,11 @@ export async function lesson(_req: Request, res: Response) {
   const lesson = await courses.getPublishedLesson(ref, position)
   cache(res)
   ok(res, lesson)
+}
+
+/** Never cached: a certificate is gone the moment its owner deletes their account. */
+export async function certificate(_req: Request, res: Response) {
+  const { code } = res.locals.validated.params as z.infer<typeof certificateParams>
+  res.set("Cache-Control", "no-store")
+  ok(res, await findCertificate(code))
 }

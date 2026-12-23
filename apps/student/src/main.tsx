@@ -9,6 +9,7 @@ import { Layout } from "./components/Layout"
 import { queryClient } from "./lib/account"
 import { Account } from "./pages/Account"
 import { Catalog } from "./pages/Catalog"
+import { CertificatePage } from "./pages/CertificatePage"
 import { CoursePage } from "./pages/CoursePage"
 import { LessonPage } from "./pages/LessonPage"
 import { ConfirmEmail, ForgotPassword, ResetPassword } from "./pages/EmailLinks"
@@ -22,6 +23,7 @@ const router = createBrowserRouter([
       { path: "/", element: <Catalog /> },
       { path: "/courses/:slug", element: <CoursePage /> },
       { path: "/courses/:slug/lessons/:position", element: <LessonPage /> },
+      { path: "/certificates/:code", element: <CertificatePage /> },
       { path: "/signin", element: <SignIn key="in" /> },
       { path: "/signup", element: <SignIn key="up" isNew /> },
       { path: "/forgot-password", element: <ForgotPassword /> },

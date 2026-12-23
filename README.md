@@ -21,6 +21,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 11 | Password reset and email confirmation for learners | ✅ Done (checked in the browser with a local mailbox; not yet with a real email provider) |
 | 12 | Learner insights in the dashboard: who starts, who finishes, where they stop | ✅ Done (checked in the browser with example learners) |
 | 13 | Lesson quizzes: written by the AI, approved by an admin, answered by learners | ✅ Done (all 19 lessons of a copy of the real course, with local qwen3.5:9b) |
+| 14 | Certificates for learners who finish a course, with a public link to check them | ✅ Done (checked in the browser and as a PDF on a copy of the real course) |
 
 ## Layout
 
@@ -141,8 +142,9 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 - **Course page**: the course as a strip cut into lessons, modules, objectives, and a start/continue button.
 - **Lesson page**: the video from the lesson's start to its end, notes, key terms, and the lesson list. YouTube's player stops at the lesson's end, but a learner can still drag past it.
 - **Quiz** (on the lesson page, if the lesson has an approved one): a self-check with explanations. Answers aren't saved, and a quiz isn't needed to finish a lesson. The right answers are in the public API's reply, so don't use it for graded tests.
+- **Certificates**: a signed-in learner who has finished every lesson can create one on the course page. They choose the name on it, which can't be changed later. Its link (`/certificates/<code>`) opens for anyone, so others can check it, and it prints to one page. It stays as issued when the course is edited, rebuilt or deleted, and goes when the learner deletes their account. It shows that this site issued it, not who the learner is or what they know: learners mark lessons as finished themselves, and type their own name.
 - **Progress** is saved in the browser (`localStorage`) while signed out, and in the account when signed in. Signing in moves the browser's progress into the account. Regenerating a course resets everyone's progress in it, because its lessons get new ids.
-- **Accounts**: sign up with a name, email and password; change the password or the email address; reset a forgotten password by email; delete the account with all its progress. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
+- **Accounts**: sign up with a name, email and password; change the password or the email address; reset a forgotten password by email; delete the account with all its progress and certificates. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
 
 - **Emails** go through any SMTP server (`SMTP_HOST` and friends in `apps/api/.env`). In development they land in a local mailbox at http://localhost:8025, or in the API's log if `SMTP_HOST` is empty. In production without a mail server everything works except password resets and changes of address.
 
@@ -206,6 +208,9 @@ Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 | POST | `/student/password/forgot`, `/student/password/reset`, `/student/email/confirm` | none | Links sent by email |
 | GET | `/student/me`, `/student/progress` | student | The account and its progress |
 | PATCH | `/student/progress/:courseId` | student | Lesson opened, finished or un-finished |
+| GET | `/student/certificates` | student | The learner's certificates |
+| POST | `/student/certificates/:courseId` | student | Certificate for a finished course |
+| GET | `/certificates/:code` | none | Check a certificate |
 | POST | `/auth/login` | none | Admin JWT |
 | POST | `/admin/courses/generate` | admin | Build a course from a YouTube link |
 | GET | `/admin/courses`, `/admin/courses/:id`, `/admin/courses/:id/build-log`, `/admin/stats` | admin | Review drafts, follow builds |

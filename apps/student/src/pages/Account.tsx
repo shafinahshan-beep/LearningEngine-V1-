@@ -1,9 +1,9 @@
 import { useRef, useState } from "react"
-import { Navigate } from "react-router"
+import { Link, Navigate } from "react-router"
 
 import { Field, FormError, useForm } from "../components/form"
-import { cx, LoadError, Loading, quietButton } from "../components/ui"
-import { endSession, leave, useStudentQuery } from "../lib/account"
+import { cx, LoadError, Loading, quietButton, textLink } from "../components/ui"
+import { endSession, leave, useCertificates, useStudentQuery } from "../lib/account"
 import { api, ApiError } from "../lib/api"
 
 /** The session can end while this page is open; then the page goes to sign-in by itself. */
@@ -18,6 +18,7 @@ const orSignedOut = async <T,>(work: Promise<T>) => {
 
 export function Account() {
   const { data: student, error, refetch } = useStudentQuery()
+  const certificates = useCertificates()
   const leaving = useRef(false)
   const [changed, setChanged] = useState(false)
   const [resent, setResent] = useState(false)
@@ -75,6 +76,15 @@ export function Account() {
           <FormError>{signOut.message}</FormError>
         </form>
 
+        {certificates && certificates.length > 0 && (
+          <section className="mt-12" aria-labelledby="certificates-title">
+            <h2 id="certificates-title" className="text-2xl font-bold">Your certificates</h2>
+            <ul className="mt-3 space-y-2">
+              {certificates.map((c) => <li key={c.code}><Link to={`/certificates/${c.code}`} className={textLink}>{c.courseTitle}</Link></li>)}
+            </ul>
+          </section>
+        )}
+
         <section className="mt-12" aria-labelledby="password-title">
           <h2 id="password-title" className="text-2xl font-bold">Change your password</h2>
           <p className="mt-1 text-muted">This signs you out on your other devices.</p>
@@ -103,7 +113,7 @@ export function Account() {
 
         <details className="mt-6 border-t border-line pt-6">
           <summary className="cursor-pointer font-bold">Delete your account</summary>
-          <p className="mt-3 text-muted">This removes your account and your progress in every course. It can't be undone.</p>
+          <p className="mt-3 text-muted">This removes your account, your progress in every course and your certificates, so their links stop working. It can't be undone.</p>
           <form onSubmit={remove.onSubmit} noValidate className="mt-5 space-y-5">
             <Field label="Password" id="delete-password" name="password" type="password" autoComplete="current-password" error={remove.fields.password} />
             <FormError>{remove.message}</FormError>
