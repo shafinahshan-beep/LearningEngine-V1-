@@ -1,5 +1,5 @@
 import type { CourseLevel } from "./levels.js"
-import { LlmError, mapLimit, type LlmModel } from "./llm/index.js"
+import { limitRequests, LlmError, mapLimit, type LlmModel } from "./llm/index.js"
 import type { GeneratorLogger } from "./logger.js"
 import { planModules } from "./planning/modules.js"
 import { planVideo } from "./planning/planVideo.js"
@@ -109,7 +109,9 @@ export class CourseGenerator {
   }
 
   async generate(input: GenerateInput, options: GenerateOptions = {}): Promise<GeneratedCourse> {
-    const { models, logger, concurrency = 2 } = this.config
+    const { logger, concurrency = 2 } = this.config
+    // Videos are planned side by side, and so are the parts of a long one: together they must stay within the limit.
+    const models = limitRequests(this.config.models, concurrency)
     const report = (stage: string, percent: number) => options.onProgress?.({ stage, percent: Math.round(percent) })
 
     const link = parseYouTubeUrl(input.url)
@@ -138,7 +140,7 @@ export class CourseGenerator {
     report("Writing lesson notes", 35)
     let written = 0
     const lessons = await mapLimit(plannedLessons, concurrency, async (lesson, i) => {
-      const result = await this.finishLesson(lesson, i + 1, workingTitle, transcripts.get(lesson.videoId)!)
+      const result = await this.finishLesson(lesson, i + 1, workingTitle, transcripts.get(lesson.videoId)!, models)
       report("Writing lesson notes", 35 + (60 * ++written) / plannedLessons.length)
       return result
     })
@@ -213,14 +215,13 @@ export class CourseGenerator {
   }
 
   /** The lesson with its notes. If the AI fails, only this lesson goes without. */
-  private async finishLesson(lesson: PlannedLesson, position: number, courseTitle: string, transcript: string): Promise<GeneratedLesson> {
+  private async finishLesson(lesson: PlannedLesson, position: number, courseTitle: string, transcript: string, models: LlmModel[]): Promise<GeneratedLesson> {
     const { videoId, startSeconds, endSeconds, title, summary, sourceQuality } = lesson
     const base = { position, videoId, startSeconds, endSeconds, title, summary, sourceQuality }
     const lines = sliceLines(transcript, startSeconds, endSeconds)
     if (!canHaveNotes(lesson) || !hasEnoughSpeech(lines)) return { ...base, notesStatus: "skipped", notes: null }
     try {
-      const { models, logger } = this.config
-      const result = await writeLesson({ courseTitle, plannedTitle: title, startSeconds, endSeconds, lines, models, logger })
+      const result = await writeLesson({ courseTitle, plannedTitle: title, startSeconds, endSeconds, lines, models, logger: this.config.logger })
       return { ...base, title: result.title, notesStatus: "written", notes: result.notes }
     } catch (err) {
       if (!(err instanceof LlmError)) throw err

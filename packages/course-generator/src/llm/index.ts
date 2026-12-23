@@ -128,3 +128,24 @@ export async function mapLimit<T, R>(items: T[], limit: number, fn: (item: T, in
   await Promise.all(Array.from({ length: Math.max(1, Math.min(limit, items.length)) }, worker))
   return results
 }
+
+/** The same models, with at most `limit` requests running at once across all of them. */
+export function limitRequests(models: LlmModel[], limit: number): LlmModel[] {
+  let running = 0
+  const waiting: (() => void)[] = []
+  return models.map((model) => ({
+    id: model.id,
+    async chat(req) {
+      if (running < Math.max(1, limit)) running++
+      else await new Promise<void>((start) => waiting.push(start))
+      try {
+        return await model.chat(req)
+      } finally {
+        // Hand the place straight to the next one waiting, so nobody can slip in between.
+        const next = waiting.shift()
+        if (next) next()
+        else running--
+      }
+    },
+  }))
+}

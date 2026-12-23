@@ -76,6 +76,8 @@ The exact types are `GeneratedCourse`, `GeneratedModule` and `GeneratedLesson` i
 
 Smaller problems don't stop a course. A lesson whose notes fail is marked `failed`, a video without captions is split by its chapters, and `warnings` says so. If the AI doesn't answer at all, you still get lessons, without notes.
 
+If one part of a long video is too long for the AI model, that part is split by the video's chapters, or evenly if it has none. Only the `logger` reports this, not `warnings`. A larger context size for the model avoids it: fast speech can need more than 16 384 tokens.
+
 These stop it, with an error that has a `code`:
 
 | Error | Code | Why |

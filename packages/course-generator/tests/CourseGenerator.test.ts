@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-import { CourseGenerator, GenerateError, LlmError, type GeneratorConfig, type SourceMeta, type TranscriptProvider } from "../src/index.js"
+import { CourseGenerator, GenerateError, LlmError, type GeneratorConfig, type LlmModel, type SourceMeta, type TranscriptProvider } from "../src/index.js"
 import { fakeCaptions, fakeLlm, fakeSource, fakeVideo, fakeYouTube, MIN, resetModelHealth } from "./fakes.js"
 
 const VIDEO = "https://youtu.be/vidA0000001"
@@ -191,6 +191,30 @@ describe("when generate can't make a course", () => {
     const err = await generator.generate({ url: VIDEO }).catch((e) => e)
     expect(err).toMatchObject({ name: "GenerateError", code: "CAPTIONS_FAILED", message: 'Couldn\'t read the captions of "Video vidA0000001": yt: blocked by YouTube' })
     expect(llm.calls).toEqual({})
+  })
+
+  it.each([1, 2, 3])("never has more than %i AI requests running, even with several long videos", async (concurrency) => {
+    const llm = fakeLlm()
+    let running = 0
+    let most = 0
+    const slow: LlmModel = {
+      id: llm.id,
+      chat: async (req) => {
+        most = Math.max(most, ++running)
+        await new Promise((done) => setTimeout(done, 2))
+        return llm.chat(req).finally(() => running--)
+      },
+    }
+    const long = [fakeVideo("vidA0000001", 180), fakeVideo("vidB0000001", 180), fakeVideo("vidC0000001", 180)]
+    const captions = fakeCaptions({ vidA0000001: 180, vidB0000001: 180, vidC0000001: 180 })
+    const { generator } = setup(fakeSource(long), { models: [slow], transcriptProviders: [captions], concurrency })
+    await generator.generate({ url: PLAYLIST })
+    expect(most).toBe(concurrency)
+  })
+
+  it("still runs, one request at a time, with a limit of 0", async () => {
+    const { generator } = setup(fakeSource([videos()[0]!]), { concurrency: 0 })
+    expect((await generator.generate({ url: VIDEO })).warnings).toEqual([])
   })
 
   it("needs at least one AI model", () => {
