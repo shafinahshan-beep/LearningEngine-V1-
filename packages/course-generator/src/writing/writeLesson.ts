@@ -1,7 +1,8 @@
 import { z } from "zod"
-import { clock, type LlmModel } from "@learning-engine/course-generator"
 
-import { generateJson } from "../../generator.js"
+import { generateJson, type LlmModel } from "../llm/index.js"
+import type { GeneratorLogger } from "../logger.js"
+import { clock } from "../utils/time.js"
 import { NOTES_SYSTEM } from "./prompts.js"
 
 const notesSchema = z.object({
@@ -41,7 +42,8 @@ export async function writeLesson(input: {
   startSeconds: number
   endSeconds: number
   lines: string
-  models?: LlmModel[]
+  models: LlmModel[]
+  logger?: GeneratorLogger
 }): Promise<WrittenLesson> {
   const { value, model } = await generateJson({
     system: NOTES_SYSTEM,
@@ -54,6 +56,7 @@ ${trimTranscript(input.lines)}`,
     schema: notesSchema,
     schemaName: "lesson_notes",
     models: input.models,
+    logger: input.logger,
     temperature: 0.3,
     label: `notes ${clock(input.startSeconds)}`,
   })

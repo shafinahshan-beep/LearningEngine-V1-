@@ -1,8 +1,8 @@
 import { z } from "zod"
-import { LlmError, type LlmModel } from "@learning-engine/course-generator"
 
-import { generateJson } from "../../generator.js"
-import { COURSE_LEVELS } from "../../models/index.js"
+import { COURSE_LEVELS } from "../levels.js"
+import { generateJson, LlmError, type LlmModel } from "../llm/index.js"
+import type { GeneratorLogger } from "../logger.js"
 import { COURSE_SYSTEM } from "./prompts.js"
 
 const detailsSchema = z.object({
@@ -22,7 +22,8 @@ export async function writeCourseDetails(input: {
   sourceTitle: string
   sourceDescription: string
   modules: { title: string; lessons: { title: string; summary: string }[] }[]
-  models?: LlmModel[]
+  models: LlmModel[]
+  logger?: GeneratorLogger
 }): Promise<{ details: CourseDetails; model: string } | null> {
   const outline = input.modules
     .map((m, i) => `Module ${i + 1}: ${m.title}\n${m.lessons.map((l) => `  - ${l.title}${l.summary ? `: ${l.summary}` : ""}`).join("\n")}`)
@@ -39,6 +40,7 @@ ${outline}`,
       schema: detailsSchema,
       schemaName: "course_details",
       models: input.models,
+      logger: input.logger,
       label: "course details",
     })
     return { details: value, model }

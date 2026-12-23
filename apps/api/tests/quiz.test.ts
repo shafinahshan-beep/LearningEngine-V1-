@@ -5,10 +5,10 @@ import { clock, LlmError, type LlmModel } from "@learning-engine/course-generato
 import { fakeLlm, resetModelHealth } from "@learning-engine/course-generator/testing"
 
 import { createApp } from "../src/app.js"
+import { writeQuiz } from "../src/generator.js"
 import { closeQueue, courseQueue } from "../src/jobs/queue.js"
 import { startCourseWorker } from "../src/jobs/worker.js"
 import { Course, CourseModule, Lesson, Video } from "../src/models/index.js"
-import { writeQuiz } from "../src/services/writing/writeQuiz.js"
 import { ADMIN, createAdmin, useTestDb } from "./helpers.js"
 
 const app = createApp()

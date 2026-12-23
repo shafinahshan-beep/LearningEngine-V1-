@@ -1,8 +1,7 @@
 import { z } from "zod"
-import { BadAnswer, LlmError, type LlmModel } from "@learning-engine/course-generator"
 
-import { generateJson } from "../../generator.js"
-import { logger } from "../../utils/logger.js"
+import { BadAnswer, generateJson, LlmError, type LlmModel } from "../llm/index.js"
+import type { GeneratorLogger } from "../logger.js"
 import { MODULES_SYSTEM } from "./prompts.js"
 import { MODULES } from "./rules.js"
 import type { PlannedLesson } from "./types.js"
@@ -95,7 +94,7 @@ export function fallbackModules(lessons: PlannedLesson[], videoTitles: Map<strin
 /** Groups the course's lessons (in final order) into modules. Falls back to fallbackModules if every model fails. */
 export async function planModules(
   lessons: PlannedLesson[],
-  opts: { courseTitle: string; videoTitles: Map<string, string>; models?: LlmModel[]; useLlm?: boolean }
+  opts: { courseTitle: string; videoTitles: Map<string, string>; models: LlmModel[]; useLlm?: boolean; logger?: GeneratorLogger }
 ): Promise<{ modules: PlannedModule[]; model: string | null }> {
   // A short course is one module; nothing to ask the model.
   if (lessons.length <= MODULES.minLessons + 1) {
@@ -112,6 +111,7 @@ export async function planModules(
       schema: modulesSchema,
       schemaName: "course_modules",
       models: opts.models,
+      logger: opts.logger,
       label: "modules",
       check: ({ modules }) => {
         const repaired = repairModules(modules, lessons.length)
@@ -122,7 +122,7 @@ export async function planModules(
     return { modules: value, model }
   } catch (err) {
     if (!(err instanceof LlmError)) throw err
-    logger.warn({ err: err.message }, "Module grouping fell back to per-video / fixed-size groups")
+    opts.logger?.warn({ err: err.message }, "Module grouping fell back to per-video / fixed-size groups")
     return { modules: fallbackModules(lessons, opts.videoTitles), model: null }
   }
 }

@@ -1,7 +1,8 @@
 import { z } from "zod"
-import { BadAnswer, clock, type LlmModel } from "@learning-engine/course-generator"
 
-import { generateJson } from "../../generator.js"
+import { BadAnswer, generateJson, type LlmModel } from "../llm/index.js"
+import type { GeneratorLogger } from "../logger.js"
+import { clock } from "../utils/time.js"
 import { QUIZ_SYSTEM } from "./prompts.js"
 import { trimTranscript } from "./writeLesson.js"
 
@@ -45,7 +46,8 @@ export async function writeQuiz(input: {
   lessonTitle: string
   startSeconds: number
   lines: string
-  models?: LlmModel[]
+  models: LlmModel[]
+  logger?: GeneratorLogger
 }): Promise<{ questions: QuizQuestion[]; model: string }> {
   // Awkward wording is worth one more try, but not worth losing the quiz over.
   let askedToReword = false
@@ -59,6 +61,7 @@ ${trimTranscript(input.lines)}`,
     schema: quizSchema,
     schemaName: "lesson_quiz",
     models: input.models,
+    logger: input.logger,
     temperature: 0.3,
     label: `quiz ${clock(input.startSeconds)}`,
     check: ({ questions }) => {

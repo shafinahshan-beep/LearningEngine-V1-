@@ -8,21 +8,24 @@
 import {
   fetchSource as fetchYouTubeSource,
   fetchTranscript as fetchTranscriptFrom,
-  generateJson as askModels,
   ollamaModel,
   openAiCompatibleModel,
+  planModules as planModulesWith,
+  planVideo as planVideoWith,
   SourceError,
   supadata,
+  writeCourseDetails as writeCourseDetailsWith,
+  writeLesson as writeLessonWith,
+  writeQuiz as writeQuizWith,
   youtubeCaptions,
   type FetchedTranscript,
-  type JsonRequest,
-  type JsonResult,
   type LlmModel,
+  type PlannedLesson,
+  type PlanVideo,
   type SourceMeta,
   type TranscriptProvider,
   type YouTubeSource,
 } from "@learning-engine/course-generator"
-import type { z, ZodType } from "zod"
 
 import { env } from "./config/env.js"
 import { logger } from "./utils/logger.js"
@@ -68,8 +71,18 @@ export async function fetchTranscript(
   return fetchTranscriptFrom(videoId, { providers, language, timeoutMs: env.TRANSCRIPT_TIMEOUT_MS, logger })
 }
 
-export async function generateJson<S extends ZodType, R = z.infer<S>>(
-  request: Omit<JsonRequest<S, R>, "models" | "logger"> & { models?: LlmModel[] }
-): Promise<JsonResult<R>> {
-  return askModels<S, R>({ ...request, models: request.models ?? configuredModels(), logger })
-}
+/** The server's models (unless the caller brings its own) and its log. */
+const withAi = <T extends { models?: LlmModel[] }>(options: T) => ({ ...options, models: options.models ?? configuredModels(), logger })
+
+/** What a step takes, without the settings filled in here. */
+type Input<Options> = Omit<Options, "models" | "logger" | "concurrency"> & { models?: LlmModel[] }
+
+export const planVideo = (video: PlanVideo, lines: string, options: Input<Parameters<typeof planVideoWith>[2]>) =>
+  planVideoWith(video, lines, { ...withAi(options), concurrency: env.LLM_CONCURRENCY })
+
+export const planModules = (lessons: PlannedLesson[], options: Input<Parameters<typeof planModulesWith>[1]>) =>
+  planModulesWith(lessons, withAi(options))
+
+export const writeLesson = (input: Input<Parameters<typeof writeLessonWith>[0]>) => writeLessonWith(withAi(input))
+export const writeCourseDetails = (input: Input<Parameters<typeof writeCourseDetailsWith>[0]>) => writeCourseDetailsWith(withAi(input))
+export const writeQuiz = (input: Input<Parameters<typeof writeQuizWith>[0]>) => writeQuizWith(withAi(input))

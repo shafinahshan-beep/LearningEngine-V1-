@@ -1,6 +1,6 @@
 # Phase 15: the course generator as its own package
 
-Status: **in progress**. Steps 1 and 2 are done.
+Status: **in progress**. Steps 1 to 3 are done.
 Branch: `phase-15`, from `origin/main` (which already contains Phase 14).
 
 ## Goal

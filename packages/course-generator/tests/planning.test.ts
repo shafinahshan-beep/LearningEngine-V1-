@@ -1,12 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { clock, LlmError, type LlmModel } from "@learning-engine/course-generator"
-import { resetModelHealth } from "@learning-engine/course-generator/testing"
 
-import { generateJson } from "../../src/generator.js"
-import { fallbackModules, planModules, repairModules } from "../../src/services/planning/modules.js"
-import { groupChapters, planVideo, resolveStart } from "../../src/services/planning/planVideo.js"
-import { assertTiles, planningWindows, repairPlan, splitEvenly } from "../../src/services/planning/repair.js"
-import type { PlannedLesson, PlanVideo } from "../../src/services/planning/types.js"
+import { generateJson, LlmError, resetModelHealth, type LlmModel } from "../src/llm/index.js"
+import { fallbackModules, planModules, repairModules } from "../src/planning/modules.js"
+import { groupChapters, planVideo, resolveStart } from "../src/planning/planVideo.js"
+import { assertTiles, planningWindows, repairPlan, splitEvenly } from "../src/planning/repair.js"
+import type { PlannedLesson, PlanVideo } from "../src/planning/types.js"
+import { clock } from "../src/utils/time.js"
 import { z } from "zod"
 
 const MIN = 60

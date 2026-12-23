@@ -1,9 +1,9 @@
 import { UnrecoverableError } from "bullmq"
 import { hasEnoughSpeech, LlmError, sliceLines, type LlmModel } from "@learning-engine/course-generator"
 
+import { writeQuiz } from "../generator.js"
 import { Course, Lesson } from "../models/index.js"
 import { getTranscriptLines } from "../services/video.service.js"
-import { writeQuiz } from "../services/writing/writeQuiz.js"
 
 /**
  * Writes one lesson's quiz. It replaces the old one only when it succeeds, and starts unapproved.

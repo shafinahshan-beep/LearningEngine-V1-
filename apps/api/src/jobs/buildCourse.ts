@@ -7,17 +7,24 @@
  */
 import { UnrecoverableError } from "bullmq"
 import { Types } from "mongoose"
-import { clock, hasEnoughSpeech, LlmError, mapLimit, sliceLines, SourceError, type LlmModel, type SourceMeta, type TranscriptProvider } from "@learning-engine/course-generator"
+import {
+  clock,
+  hasEnoughSpeech,
+  LlmError,
+  mapLimit,
+  sliceLines,
+  SourceError,
+  type LlmModel,
+  type PlannedLesson,
+  type PlanVideo,
+  type SourceMeta,
+  type TranscriptProvider,
+} from "@learning-engine/course-generator"
 
 import { env } from "../config/env.js"
-import { fetchSource } from "../generator.js"
+import { fetchSource, planModules, planVideo, writeCourseDetails, writeLesson } from "../generator.js"
 import { Course, CourseModule, Lesson } from "../models/index.js"
-import { planModules } from "../services/planning/modules.js"
-import { planVideo } from "../services/planning/planVideo.js"
-import type { PlannedLesson, PlanVideo } from "../services/planning/types.js"
 import { ensureTranscript, getTranscriptLines, upsertVideos } from "../services/video.service.js"
-import { writeCourseDetails } from "../services/writing/courseDetails.js"
-import { writeLesson } from "../services/writing/writeLesson.js"
 import { logger } from "../utils/logger.js"
 import { slugify } from "../utils/slug.js"
 import { BuildError } from "./errors.js"

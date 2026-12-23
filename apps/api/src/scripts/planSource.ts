@@ -4,15 +4,10 @@
  * Prints every lesson (time range, length, title) and the modules, then verifies that lessons
  * tile each video with no gaps or overlaps and reports lesson lengths.
  */
-import { clock, parseYouTubeUrl } from "@learning-engine/course-generator"
+import { assertTiles, clock, LESSON, parseYouTubeUrl, type PlannedLesson } from "@learning-engine/course-generator"
 
 import { connectMongo, disconnectMongo } from "../db/mongo.js"
-import { fetchSource } from "../generator.js"
-import { planModules } from "../services/planning/modules.js"
-import { planVideo } from "../services/planning/planVideo.js"
-import { assertTiles } from "../services/planning/repair.js"
-import { LESSON } from "../services/planning/rules.js"
-import type { PlannedLesson } from "../services/planning/types.js"
+import { fetchSource, planModules, planVideo } from "../generator.js"
 import { ensureTranscript, getTranscriptLines, upsertVideos } from "../services/video.service.js"
 
 async function main() {

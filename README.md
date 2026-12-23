@@ -36,8 +36,6 @@ apps/
       routes/ controllers/ services/ validators/
       generator.ts        the course generator's settings, from the environment
       utils/              logging, slugs, HTTP errors and responses
-      services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
-      services/writing/   lesson notes and course details
       services/generation.service.ts  start / rebuild / status of course builds
       jobs/               BullMQ queue, worker and the build pipeline (buildCourse.ts)
       scripts/seedAdmin.ts
@@ -50,6 +48,8 @@ packages/
       youtube/            YouTube Data API client (metadata, playlists, chapters, limits)
       transcript/         caption providers: youtube (free), supadata (paid fallback)
       llm/                LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
+      planning/           lesson planning: windows, plan repair, chapter fallback, modules
+      writing/            lesson notes, quizzes and course details
       utils/              YouTube links, durations, chapters, transcript lines, SRT/VTT
     tests/                Vitest, no database needed; fakes.ts is shared with the API's tests
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development

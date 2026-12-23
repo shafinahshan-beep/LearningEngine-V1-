@@ -1,7 +1,8 @@
 import { model, Schema, type InferSchemaType } from "mongoose"
+import { COURSE_LEVELS } from "@learning-engine/course-generator"
 
 export const COURSE_STATUSES = ["draft", "published", "unpublished"] as const
-export const COURSE_LEVELS = ["beginner", "intermediate", "advanced", "all-levels"] as const
+export { COURSE_LEVELS }
 export const GENERATION_STATES = [
   "queued",
   "extracting",

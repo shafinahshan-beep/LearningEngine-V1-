@@ -1,9 +1,15 @@
 /** Everything other code may use. Import from the package, never from a file inside it. */
+export { COURSE_LEVELS, type CourseLevel } from "./levels.js"
 export { BadAnswer, generateJson, LlmError, mapLimit, type JsonRequest, type JsonResult, type LlmModel } from "./llm/index.js"
 export { ollamaModel } from "./llm/ollama.js"
 export { openAiCompatibleModel } from "./llm/openaiCompatible.js"
 export type { ChatReply, ChatRequest } from "./llm/types.js"
 export type { GeneratorLogger } from "./logger.js"
+export { planModules, type PlannedModule } from "./planning/modules.js"
+export { planVideo, type PlanStats, type VideoPlan } from "./planning/planVideo.js"
+export { assertTiles } from "./planning/repair.js"
+export { LESSON } from "./planning/rules.js"
+export type { PlannedLesson, PlanVideo } from "./planning/types.js"
 export {
   fetchTranscript,
   TranscriptProviderError,
@@ -26,4 +32,7 @@ export {
   type CaptionChunk,
 } from "./utils/transcriptLines.js"
 export { parseYouTubeUrl, playlistUrl, watchUrl, type YouTubeSource } from "./utils/youtubeUrl.js"
+export { writeCourseDetails, type CourseDetails } from "./writing/courseDetails.js"
+export { writeLesson, type LessonNotes, type WrittenLesson } from "./writing/writeLesson.js"
+export { writeQuiz, type QuizQuestion } from "./writing/writeQuiz.js"
 export { fetchSource, SOURCE_LIMITS, SourceError, type SourceErrorCode, type SourceMeta, type VideoMeta } from "./youtube/youtubeApi.js"

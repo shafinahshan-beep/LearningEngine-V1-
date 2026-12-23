@@ -1,9 +1,9 @@
 import { z } from "zod"
-import { BadAnswer, clock, lineSeconds, LlmError, mapLimit, parseTimestamp, sliceLines, type LlmModel } from "@learning-engine/course-generator"
 
-import { env } from "../../config/env.js"
-import { generateJson } from "../../generator.js"
-import { logger } from "../../utils/logger.js"
+import { BadAnswer, generateJson, LlmError, mapLimit, type LlmModel } from "../llm/index.js"
+import type { GeneratorLogger } from "../logger.js"
+import { clock, parseTimestamp } from "../utils/time.js"
+import { lineSeconds, sliceLines } from "../utils/transcriptLines.js"
 import { PLAN_SYSTEM } from "./prompts.js"
 import { assertTiles, planningWindows, repairPlan, splitEvenly } from "./repair.js"
 import { LESSON, minLessonsFor } from "./rules.js"
@@ -34,7 +34,14 @@ export type PlanStats = {
 
 export type VideoPlan = { lessons: PlannedLesson[]; stats: PlanStats }
 
-type Options = { courseTitle: string; models?: LlmModel[]; useLlm?: boolean }
+type Options = {
+  courseTitle: string
+  models: LlmModel[]
+  useLlm?: boolean
+  /** Parts of the video planned at the same time. */
+  concurrency?: number
+  logger?: GeneratorLogger
+}
 
 /**
  * Splits one video into lessons.
@@ -46,6 +53,7 @@ type Options = { courseTitle: string; models?: LlmModel[]; useLlm?: boolean }
 export async function planVideo(video: PlanVideo, lines: string, opts: Options): Promise<VideoPlan> {
   const whole: Window = { from: 0, to: video.durationSeconds }
   const stats: PlanStats = { models: [], fallbackWindows: 0, evenSplits: 0 }
+  const concurrency = opts.concurrency ?? 2
 
   if (!lines.trim()) {
     const lessons = enforceMaxLength(metadataOnlyPlan(video, whole), stats)
@@ -60,7 +68,7 @@ export async function planVideo(video: PlanVideo, lines: string, opts: Options):
   }
 
   const windows = planningWindows(video)
-  const perWindow = await mapLimit(windows, env.LLM_CONCURRENCY, (w) => planWindowOrFallback(video, lines, w, opts, stats))
+  const perWindow = await mapLimit(windows, concurrency, (w) => planWindowOrFallback(video, lines, w, opts, stats))
 
   // The LLM was unavailable for every window: cut the whole video on its chapters (or evenly) in
   // one go, so chapters aren't split at arbitrary window boundaries.
@@ -79,7 +87,7 @@ export async function planVideo(video: PlanVideo, lines: string, opts: Options):
   )
 
   // A lesson that is still too long gets one focused re-plan over just its range.
-  const replanned = await mapLimit(lessons, env.LLM_CONCURRENCY, async (lesson) => {
+  const replanned = await mapLimit(lessons, concurrency, async (lesson) => {
     if (lesson.endSeconds - lesson.startSeconds <= LESSON.maxSeconds) return [lesson]
     const range = { from: lesson.startSeconds, to: lesson.endSeconds }
     const pieces = await planWindowOrFallback(video, lines, range, opts, stats)
@@ -118,7 +126,7 @@ async function planWindowOrFallback(
       return value
     } catch (err) {
       if (!(err instanceof LlmError)) throw err
-      logger.warn({ video: video.youtubeId, window, err: err.message }, "Planning fell back to chapters/even split")
+      opts.logger?.warn({ video: video.youtubeId, window, err: err.message }, "Planning fell back to chapters/even split")
     }
   }
   stats.fallbackWindows++
@@ -151,6 +159,7 @@ ${windowLines}`
     schema: planSchema,
     schemaName: "lesson_plan",
     models: opts.models,
+    logger: opts.logger,
     label: `plan ${video.youtubeId} ${clock(window.from)}-${clock(window.to)}`,
     check: ({ lessons }) => {
       const proposed = lessons.map((l) => ({ title: l.title, summary: l.summary, startSeconds: resolveStart(l, windowLines) }))
