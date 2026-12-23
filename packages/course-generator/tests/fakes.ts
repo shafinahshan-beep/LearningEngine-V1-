@@ -115,3 +115,46 @@ export function fakeLlm(hooks: Hooks = {}): LlmModel & { calls: Record<string, n
     },
   }
 }
+
+/**
+ * YouTube's own API, answering for one source. Use it as `fetch`, so the real YouTube client runs:
+ *   vi.stubGlobal("fetch", fakeYouTube(fakeSource([...])))
+ * `skipped` entries are listed in the playlist but can't be read, like private videos.
+ */
+export function fakeYouTube(source: SourceMeta) {
+  const snippet = (v: { title: string; channelTitle: string; thumbnailUrl: string }, description: string) => ({
+    title: v.title,
+    description,
+    channelTitle: v.channelTitle,
+    thumbnails: { high: { url: v.thumbnailUrl } },
+  })
+  return vi.fn(async (input: string | URL) => {
+    const url = new URL(input)
+    const answer = (body: unknown) => new Response(JSON.stringify(body))
+    switch (url.pathname.split("/").at(-1)) {
+      case "playlists":
+        return answer({ items: [snippet(source, source.description)].map((s) => ({ snippet: s })) })
+      case "playlistItems": {
+        const hidden = Array.from({ length: source.skipped }, (_, i) => `hidden${String(i).padStart(5, "0")}`)
+        return answer({ items: [...source.videos.map((v) => v.youtubeId), ...hidden].map((videoId) => ({ contentDetails: { videoId } })) })
+      }
+      case "videos": {
+        const ids = url.searchParams.get("id")!.split(",")
+        return answer({
+          items: source.videos
+            .filter((v) => ids.includes(v.youtubeId))
+            .map((v) => ({
+              id: v.youtubeId,
+              snippet: {
+                ...snippet(v, v.chapters.map((c) => `${clock(c.startSeconds)} ${c.title}`).join("\n")),
+                defaultAudioLanguage: v.audioLanguage ?? undefined,
+              },
+              contentDetails: { duration: `PT${v.durationSeconds}S` },
+            })),
+        })
+      }
+      default:
+        throw new Error(`Unexpected request: ${url.origin}${url.pathname}`)
+    }
+  })
+}

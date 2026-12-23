@@ -43,8 +43,9 @@ apps/
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
 packages/
-  course-generator/       course generation without a server or database (being moved out of apps/api)
+  course-generator/       course generation without a server or database; apps/api runs the same steps
     src/
+      CourseGenerator.ts  generate({ url }): a whole course as JSON, all in memory
       youtube/            YouTube Data API client (metadata, playlists, chapters, limits)
       transcript/         caption providers: youtube (free), supadata (paid fallback)
       llm/                LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain

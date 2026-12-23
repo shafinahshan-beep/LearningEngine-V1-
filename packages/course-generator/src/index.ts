@@ -1,4 +1,16 @@
 /** Everything other code may use. Import from the package, never from a file inside it. */
+export {
+  CourseGenerator,
+  GenerateError,
+  type GeneratedCourse,
+  type GeneratedLesson,
+  type GeneratedModule,
+  type GenerateErrorCode,
+  type GenerateInput,
+  type GenerateOptions,
+  type GenerateProgress,
+  type GeneratorConfig,
+} from "./CourseGenerator.js"
 export { COURSE_LEVELS, type CourseLevel } from "./levels.js"
 export { BadAnswer, generateJson, LlmError, mapLimit, type JsonRequest, type JsonResult, type LlmModel } from "./llm/index.js"
 export { ollamaModel } from "./llm/ollama.js"
