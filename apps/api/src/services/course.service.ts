@@ -7,6 +7,7 @@ import { HttpError } from "../utils/httpError.js"
 import type { adminListQuery, publicListQuery } from "../validators/course.js"
 import type { z } from "zod"
 import { isBuildRunning } from "./generation.service.js"
+import { learnerCounts } from "./insights.service.js"
 import { clearCourseProgress } from "./progress.service.js"
 
 const escapeRegex = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
@@ -168,8 +169,9 @@ export async function listAll(q: z.infer<typeof adminListQuery>) {
       .lean(),
     Course.countDocuments(filter),
   ])
+  const learners = await learnerCounts(items.map((c) => c._id))
   return {
-    items: items.map((c) => ({ ...toCard(c), status: c.status, source: c.source, generation: c.generation, createdAt: c.createdAt, updatedAt: c.updatedAt })),
+    items: items.map((c) => ({ ...toCard(c), ...learners.get(String(c._id))!, status: c.status, source: c.source, generation: c.generation, createdAt: c.createdAt, updatedAt: c.updatedAt })),
     meta: pageMeta(q.page, q.limit, total),
   }
 }

@@ -19,6 +19,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 9 | Student accounts | ✅ Done (checked in the browser on a copy of the real course) |
 | 10 | Ready to go online: production setup, HTTPS, backups, CI | ✅ Done (full setup run locally on a copy of the real course; not yet on a real server) |
 | 11 | Password reset and email confirmation for learners | ✅ Done (checked in the browser with a local mailbox; not yet with a real email provider) |
+| 12 | Learner insights in the dashboard: who starts, who finishes, where they stop | ✅ Done (checked in the browser with example learners) |
 
 ## Layout
 
@@ -115,8 +116,9 @@ Open http://localhost:5173 and sign in with the seeded admin. In development Vit
 - **Overview**: what's published, waiting for review, building or failed, and the latest builds.
 - **New course**: paste a YouTube link (and optional title, category, level, language). The same link opens the existing course instead of building it twice.
 - **Build screen**: follows a build live, step by step, with resume for failed or stalled builds.
-- **Courses**: search and filter by status and build state.
+- **Courses**: search and filter by status and build state; how many learners each course has and how many finished it.
 - **Course editor**: the whole course drawn as one strip cut into lessons; modules and lessons with times, lengths and notes status; a player limited to the selected lesson's slice; notes; editing of lessons (times are checked), module titles and course details; rewriting a lesson's notes; publish, unpublish and delete.
+- **Learners** (a tab in the course editor): how many learners finished, are still going or stopped, and the lesson they stopped at. Counts learners with an account only, and nobody is named.
 
 The admin token is kept in the browser's localStorage and sent as a Bearer token; it expires after `JWT_EXPIRES_IN`. `npm run build` builds the API and the dashboard (`apps/dashboard/dist`, static files to serve from any web server, with `/api` routed to the API).
 

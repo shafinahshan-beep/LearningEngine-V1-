@@ -131,11 +131,24 @@ Body: `{ url, title?, category?, level?, language?, regenerate? }`. `url` is a Y
 
 ### `GET /admin/courses`
 
-Query: `page`, `limit`, `search`, `category`, `status` (`draft`, `published`, `unpublished`), `state` (a generation state). Includes drafts, with `status`, `source` and `generation`.
+Query: `page`, `limit`, `search`, `category`, `status` (`draft`, `published`, `unpublished`), `state` (a generation state). Includes drafts, with `status`, `source`, `generation`, and `learners` and `finished`: how many learners with an account opened the course, and how many of them finished every lesson.
 
 ### `GET /admin/courses/:id`
 
 Everything for the review screen: all course fields, `generation` (state, progress, stage, error, warnings, attempts), `videos[]` (with transcript status), `modules[]` each with full `lessons[]` (notes included), and `unassignedLessons[]`.
+
+### `GET /admin/courses/:id/insights`
+
+How far learners got. Works for unpublished courses too. Counts only, never names.
+
+```json
+{ "learners": 8, "finished": 2, "active": 3, "stopped": 3, "stoppedAfterDays": 14,
+  "lessons": [{ "id": "…", "position": 1, "title": "…", "finished": 7, "active": 0, "stopped": 1 }] }
+```
+
+- Only learners with an account count; progress kept in a signed-out browser never reaches the API.
+- Every learner is in one group: `finished` (all current lessons), `stopped` (unfinished, no activity for more than `stoppedAfterDays` days) or `active`.
+- A lesson's `active` and `stopped` count the learners whose Continue button leads to it. Its `finished` counts everyone who marked it as finished.
 
 ### `GET /admin/courses/:id/build-log`
 
