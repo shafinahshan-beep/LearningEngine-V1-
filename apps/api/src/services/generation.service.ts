@@ -1,4 +1,5 @@
 import { Types } from "mongoose"
+import { parseYouTubeUrl, playlistUrl, watchUrl } from "@learning-engine/course-generator"
 
 import { QueueUnavailableError } from "../jobs/errors.js"
 import { withQueue } from "../jobs/queue.js"
@@ -6,7 +7,6 @@ import { clearLog, setGeneration } from "../jobs/track.js"
 import { Course, CourseModule, GenerationLog, Lesson, COURSE_LEVELS } from "../models/index.js"
 import { HttpError } from "../utils/httpError.js"
 import { clearCourseProgress } from "./progress.service.js"
-import { parseYouTubeUrl, playlistUrl, watchUrl } from "../utils/youtubeUrl.js"
 
 export type GenerateInput = {
   url: string

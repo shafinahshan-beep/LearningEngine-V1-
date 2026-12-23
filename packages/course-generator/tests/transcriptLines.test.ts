@@ -7,7 +7,7 @@ import {
   normalizeManualTranscript,
   parseSubtitleFile,
   sliceLines,
-} from "../../src/utils/transcriptLines.js"
+} from "../src/utils/transcriptLines.js"
 
 const lines = [
   "[00:00:00] welcome",

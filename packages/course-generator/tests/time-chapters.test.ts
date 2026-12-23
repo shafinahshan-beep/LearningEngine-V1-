@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 
-import { parseChapters } from "../../src/utils/chapters.js"
-import { clock, parseIsoDuration, parseTimestamp } from "../../src/utils/time.js"
+import { parseChapters } from "../src/utils/chapters.js"
+import { clock, parseIsoDuration, parseTimestamp } from "../src/utils/time.js"
 
 describe("parseIsoDuration", () => {
   it.each([

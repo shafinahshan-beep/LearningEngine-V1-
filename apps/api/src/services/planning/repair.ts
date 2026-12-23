@@ -2,7 +2,8 @@
  * The model only proposes start times and titles; every rule about lesson boundaries is enforced
  * here, so a plan can never have gaps, overlaps, out-of-range timestamps or tiny lessons.
  */
-import type { Chapter } from "../../utils/chapters.js"
+import type { Chapter } from "@learning-engine/course-generator"
+
 import { LESSON, PLANNING } from "./rules.js"
 import type { PlannedLesson, PlanVideo, ProposedLesson, Window } from "./types.js"
 

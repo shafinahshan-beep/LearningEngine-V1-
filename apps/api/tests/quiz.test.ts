@@ -1,6 +1,7 @@
 import type { Worker } from "bullmq"
 import request from "supertest"
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest"
+import { clock } from "@learning-engine/course-generator"
 
 import { createApp } from "../src/app.js"
 import { closeQueue, courseQueue } from "../src/jobs/queue.js"
@@ -8,7 +9,6 @@ import { startCourseWorker } from "../src/jobs/worker.js"
 import { Course, CourseModule, Lesson, Video } from "../src/models/index.js"
 import { LlmError, resetModelHealth, type LlmModel } from "../src/providers/llm/index.js"
 import { writeQuiz } from "../src/services/writing/writeQuiz.js"
-import { clock } from "../src/utils/time.js"
 import { fakeLlm } from "./fakes.js"
 import { ADMIN, createAdmin, useTestDb } from "./helpers.js"
 

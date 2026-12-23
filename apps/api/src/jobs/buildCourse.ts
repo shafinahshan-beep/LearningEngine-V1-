@@ -7,6 +7,7 @@
  */
 import { UnrecoverableError } from "bullmq"
 import { Types } from "mongoose"
+import { clock, hasEnoughSpeech, sliceLines } from "@learning-engine/course-generator"
 
 import { env } from "../config/env.js"
 import { Course, CourseModule, Lesson } from "../models/index.js"
@@ -21,8 +22,6 @@ import { writeCourseDetails } from "../services/writing/courseDetails.js"
 import { writeLesson } from "../services/writing/writeLesson.js"
 import { logger } from "../utils/logger.js"
 import { slugify } from "../utils/slug.js"
-import { clock } from "../utils/time.js"
-import { hasEnoughSpeech, sliceLines } from "../utils/transcriptLines.js"
 import { BuildError } from "./errors.js"
 import { logStep, setGeneration, step } from "./track.js"
 

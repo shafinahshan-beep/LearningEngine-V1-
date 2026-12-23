@@ -1,11 +1,9 @@
 import { z } from "zod"
+import { clock, lineSeconds, parseTimestamp, sliceLines } from "@learning-engine/course-generator"
 
 import { env } from "../../config/env.js"
 import { BadAnswer, generateJson, LlmError, mapLimit, type LlmModel } from "../../providers/llm/index.js"
 import { logger } from "../../utils/logger.js"
-import { clock } from "../../utils/time.js"
-import { parseTimestamp } from "../../utils/time.js"
-import { lineSeconds, sliceLines } from "../../utils/transcriptLines.js"
 import { PLAN_SYSTEM } from "./prompts.js"
 import { assertTiles, planningWindows, repairPlan, splitEvenly } from "./repair.js"
 import { LESSON, minLessonsFor } from "./rules.js"

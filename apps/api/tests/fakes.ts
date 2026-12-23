@@ -1,9 +1,9 @@
 import { vi } from "vitest"
+import { clock } from "@learning-engine/course-generator"
 
 import { LlmError, type LlmModel } from "../src/providers/llm/index.js"
 import type { TranscriptProvider } from "../src/providers/transcript/index.js"
 import type { SourceMeta, VideoMeta } from "../src/providers/youtube/youtubeApi.js"
-import { clock } from "../src/utils/time.js"
 
 export const MIN = 60
 

@@ -36,7 +36,7 @@ apps/
       routes/ controllers/ services/ validators/
       providers/youtube/  YouTube Data API client (metadata, playlists, chapters, limits)
       providers/transcript/  caption providers: youtube (free), supadata (paid fallback)
-      utils/              URL parsing, durations, chapters, transcript lines, SRT/VTT
+      utils/              logging, slugs, HTTP errors and responses
       providers/llm/      LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
       services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
       services/writing/   lesson notes and course details
@@ -46,6 +46,9 @@ apps/
     tests/                Vitest + Supertest
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
+packages/
+  course-generator/       course generation without a server or database (being moved out of apps/api);
+                          so far: YouTube links, durations, chapters, transcript lines, SRT/VTT
 docker-compose.yml        MongoDB, Redis and a test mailbox for local development
 Dockerfile                production images: the API and worker, and Caddy with both websites
 deploy/                   production setup: compose file, Caddy config, backup and restore
@@ -188,7 +191,7 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 | `npm run dev:api` | API with reload |
 | `npm test` | Tests (needs `npm run services:up`; uses the `course-service-test` database) |
 | `npm run typecheck` | TypeScript check |
-| `npm run build` | Build the API and both websites into their `dist` folders |
+| `npm run build` | Build the course generator, the API and both websites into their `dist` folders |
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
 | `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
 | `npm run build:course -- "<url>" [--regenerate]` | Build a course end to end through the real queue, printing the build log live |

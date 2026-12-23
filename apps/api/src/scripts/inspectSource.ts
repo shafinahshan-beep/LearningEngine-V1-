@@ -4,14 +4,13 @@
  * With YOUTUBE_API_KEY set: fetches metadata, caches the videos, fetches each transcript, prints a table.
  * Without it: for a single video, only checks that a transcript can be fetched.
  */
+import { clock, lastLineSeconds, parseYouTubeUrl } from "@learning-engine/course-generator"
+
 import { env } from "../config/env.js"
 import { connectMongo, disconnectMongo } from "../db/mongo.js"
 import { fetchTranscript } from "../providers/transcript/index.js"
 import { fetchSource } from "../providers/youtube/youtubeApi.js"
 import { ensureTranscript, upsertVideos } from "../services/video.service.js"
-import { clock } from "../utils/time.js"
-import { lastLineSeconds } from "../utils/transcriptLines.js"
-import { parseYouTubeUrl } from "../utils/youtubeUrl.js"
 
 async function main() {
   const input = process.argv.slice(2).find((a) => !a.startsWith("--"))

@@ -1,4 +1,4 @@
-import type { Chapter } from "../../utils/chapters.js"
+import type { Chapter } from "@learning-engine/course-generator"
 
 export type Window = { from: number; to: number }
 

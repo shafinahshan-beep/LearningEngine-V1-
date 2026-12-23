@@ -7,10 +7,12 @@ COPY package.json package-lock.json ./
 COPY apps/api/package.json apps/api/
 COPY apps/dashboard/package.json apps/dashboard/
 COPY apps/student/package.json apps/student/
+COPY packages/course-generator/package.json packages/course-generator/
 
 FROM manifests AS build
 RUN npm ci --no-audit --no-fund
 COPY apps apps
+COPY packages packages
 RUN npm run build
 
 FROM manifests AS api-deps
@@ -21,6 +23,7 @@ ENV NODE_ENV=production
 WORKDIR /app
 COPY --from=api-deps /app ./
 COPY --from=build /app/apps/api/dist apps/api/dist
+COPY --from=build /app/packages/course-generator/dist packages/course-generator/dist
 WORKDIR /app/apps/api
 USER node
 EXPOSE 4000

@@ -3,10 +3,9 @@
  * playlists.list and playlistItems.list cost 1 unit per call; the default daily quota is 10,000.
  * A 150-video playlist costs about 7 units.
  */
+import { parseChapters, parseIsoDuration, type Chapter, type YouTubeSource } from "@learning-engine/course-generator"
+
 import { env } from "../../config/env.js"
-import { parseChapters, type Chapter } from "../../utils/chapters.js"
-import { parseIsoDuration } from "../../utils/time.js"
-import type { YouTubeSource } from "../../utils/youtubeUrl.js"
 
 const API = "https://www.googleapis.com/youtube/v3"
 

@@ -1,6 +1,7 @@
+import { chunksToLines } from "@learning-engine/course-generator"
+
 import { env } from "../../config/env.js"
 import { logger } from "../../utils/logger.js"
-import { chunksToLines } from "../../utils/transcriptLines.js"
 import { supadata } from "./supadata.js"
 import { TranscriptProviderError, type TranscriptProvider } from "./types.js"
 import { youtubeCaptions } from "./youtubeCaptions.js"

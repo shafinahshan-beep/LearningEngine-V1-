@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { parseYouTubeUrl } from "../../src/utils/youtubeUrl.js"
+import { parseYouTubeUrl } from "../src/utils/youtubeUrl.js"
 
 describe("parseYouTubeUrl", () => {
   it.each([

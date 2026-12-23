@@ -1,7 +1,7 @@
 import { z } from "zod"
+import { clock } from "@learning-engine/course-generator"
 
 import { generateJson, type LlmModel } from "../../providers/llm/index.js"
-import { clock } from "../../utils/time.js"
 import { NOTES_SYSTEM } from "./prompts.js"
 
 const notesSchema = z.object({
