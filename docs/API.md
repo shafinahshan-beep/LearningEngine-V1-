@@ -44,6 +44,10 @@ Query: `page` (1), `limit` (20, max 100), `search` (title, description, category
   "meta": { "page": 1, "limit": 20, "total": 1, "pages": 1 } }
 ```
 
+### `GET /categories`
+
+The categories of published courses, for filters: `[{ "name": "AI", "courseCount": 1 }]`. Letter case is ignored, as in the `category` filter.
+
 ### `GET /courses/:slugOrId`
 
 The course card fields plus `overview`, `targetAudience`, `prerequisites`, `learningObjectives`, `source { type, url }` and `modules[]`. Each module has `id, position, title, description, learningObjectives, lessons[]`. Each lesson has `id, position, title, summary, videoId, startSeconds, endSeconds, durationSeconds, hasNotes`. Notes are not included here.

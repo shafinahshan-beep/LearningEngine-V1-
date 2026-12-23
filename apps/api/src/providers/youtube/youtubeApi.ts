@@ -61,6 +61,9 @@ type Thumbnails = Partial<Record<"default" | "medium" | "high" | "standard" | "m
 const bestThumbnail = (t: Thumbnails | undefined) =>
   t?.maxres?.url ?? t?.standard?.url ?? t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? ""
 
+/** Custom playlist images come as signed links (i9.ytimg.com/...?sqp=...&rs=...) that stop working after a while. */
+const isSigned = (url: string) => url.includes("?")
+
 type ApiVideo = {
   id: string
   snippet: {
@@ -197,6 +200,7 @@ export async function fetchSource(source: YouTubeSource): Promise<SourceMeta> {
   const playlist = res.items?.[0]
   if (!playlist) throw new SourceError("NOT_FOUND", "That playlist doesn't exist or isn't public.")
 
+  const playlistImage = bestThumbnail(playlist.snippet.thumbnails)
   const ids = await playlistVideoIds(source.id)
   const videos = await fetchVideos(ids)
   const totalSeconds = enforceLimits(videos)
@@ -206,7 +210,7 @@ export async function fetchSource(source: YouTubeSource): Promise<SourceMeta> {
     title: playlist.snippet.title,
     description: playlist.snippet.description ?? "",
     channelTitle: playlist.snippet.channelTitle ?? "",
-    thumbnailUrl: bestThumbnail(playlist.snippet.thumbnails) || videos[0]!.thumbnailUrl,
+    thumbnailUrl: playlistImage && !isSigned(playlistImage) ? playlistImage : videos[0]!.thumbnailUrl,
     videos,
     totalSeconds,
     skipped: ids.length - videos.length,
