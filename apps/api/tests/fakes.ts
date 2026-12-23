@@ -50,7 +50,7 @@ export function fakeCaptions(withCaptions: Record<string, number>): TranscriptPr
 
 const secs = (hms: string) => hms.split(":").reduce((t, n) => t * 60 + Number(n), 0)
 
-type Hooks = { notes?: (planned: string) => void; modules?: () => void }
+type Hooks = { notes?: (planned: string) => void; modules?: () => void; quiz?: (lessonTitle: string) => void }
 
 /** One fake model that answers every kind of prompt the pipeline sends. */
 export function fakeLlm(hooks: Hooks = {}): LlmModel & { calls: Record<string, number> } {
@@ -87,6 +87,14 @@ export function fakeLlm(hooks: Hooks = {}): LlmModel & { calls: Record<string, n
               sections: [{ heading: "Idea", bullets: ["one", "two"], code: "" }],
               keyTerms: [{ term: "route", definition: "a path" }],
               takeaways: ["remember this"],
+            }),
+          }
+        }
+        case "lesson_quiz": {
+          hooks.quiz?.(/Lesson title: (.*)/.exec(req.user)![1]!)
+          return {
+            text: JSON.stringify({
+              questions: [1, 2, 3].map((n) => ({ question: `Question ${n}?`, correct: `right ${n}`, wrong: ["wrong a", "wrong b", "wrong c"], explanation: "Because." })),
             }),
           }
         }

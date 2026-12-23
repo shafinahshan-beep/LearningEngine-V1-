@@ -112,6 +112,8 @@ export type Notes = {
   takeaways: string[]
 }
 
+export type QuizQuestion = { question: string; choices: string[]; answer: number; explanation: string }
+
 export type Lesson = {
   id: string
   course: { id: string; slug: string; title: string; lessonCount: number }
@@ -123,6 +125,8 @@ export type Lesson = {
   embedUrl: string
   watchUrl: string
   notes: Notes | null
+  /** Missing in answers cached before quizzes existed. */
+  quiz?: QuizQuestion[]
   sourceQuality: "transcript" | "metadata-only"
   previousPosition: number | null
   nextPosition: number | null

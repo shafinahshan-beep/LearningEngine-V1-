@@ -99,6 +99,8 @@ export type Notes = {
   takeaways: string[]
 }
 
+export type QuizQuestion = { question: string; choices: string[]; answer: number; explanation: string }
+
 export type Lesson = {
   _id: string
   moduleId: string | null
@@ -111,6 +113,9 @@ export type Lesson = {
   notes: Notes | null
   notesStatus: "pending" | "written" | "failed" | "skipped"
   sourceQuality: "transcript" | "metadata-only"
+  quiz: QuizQuestion[]
+  quizApproved: boolean
+  quizJob: "idle" | "queued" | "failed"
 }
 
 export type Module = { id: string; position: number; title: string; description: string; learningObjectives: string[]; lessons: Lesson[] }

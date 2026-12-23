@@ -6,6 +6,7 @@ import { api, type Lesson } from "../lib/api"
 import { clock, length } from "../lib/time"
 import { LessonForm, type LessonPatch } from "./LessonForm"
 import { NotesView } from "./NotesView"
+import { QuizPanel } from "./QuizPanel"
 import { Badge, Button, Notice } from "./ui"
 
 /** The selected lesson: its exact slice of the video, its notes, and editing. */
@@ -78,6 +79,7 @@ export function LessonPanel({ courseId, lesson, videoTitle, videoSeconds }: { co
                 <p className="text-muted">Notes haven't been written yet.</p>
               )}
             </div>
+            <QuizPanel courseId={courseId} lesson={lesson} />
           </>
         )}
       </div>

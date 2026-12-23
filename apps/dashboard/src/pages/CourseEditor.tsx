@@ -6,6 +6,7 @@ import { CourseDetailsForm } from "../components/CourseDetailsForm"
 import { CutStrip } from "../components/CutStrip"
 import { LearnersPanel } from "../components/LearnersPanel"
 import { LessonPanel } from "../components/LessonPanel"
+import { QuizBar } from "../components/QuizBar"
 import { Badge, BuildBadge, Button, Input, Notice, PageHeader, Spinner, StatusBadge, cx } from "../components/ui"
 import { api, type Lesson, type Module, type ReviewCourse } from "../lib/api"
 import { clock, length } from "../lib/time"
@@ -15,6 +16,13 @@ function NotesBadge({ lesson }: { lesson: Lesson }) {
   if (lesson.notesStatus === "failed") return <Badge tone="bad">Notes failed</Badge>
   if (lesson.notesStatus === "pending") return <Badge>Notes pending</Badge>
   if (lesson.notesStatus === "skipped") return <Badge tone="warn">Little speech</Badge>
+  return null
+}
+
+function QuizBadge({ lesson }: { lesson: Lesson }) {
+  if (lesson.quizJob === "queued") return <Badge>Writing quiz</Badge>
+  if (lesson.quiz.length > 0) return lesson.quizApproved ? <Badge tone="ok">Quiz</Badge> : <Badge tone="warn">Quiz to review</Badge>
+  if (lesson.quizJob === "failed") return <Badge tone="bad">Quiz failed</Badge>
   return null
 }
 
@@ -100,7 +108,12 @@ export function CourseEditor() {
   const { id = "" } = useParams()
   const [params, setParams] = useSearchParams()
   const tab = ["learners", "details"].find((t) => t === params.get("tab")) ?? "lessons"
-  const { data: course, error, isLoading } = useQuery({ queryKey: ["course", id], queryFn: () => api.get<ReviewCourse>(`/admin/courses/${id}`) })
+  const { data: course, error, isLoading } = useQuery({
+    queryKey: ["course", id],
+    queryFn: () => api.get<ReviewCourse>(`/admin/courses/${id}`),
+    // Quizzes are written in the background; follow along until the last one is done.
+    refetchInterval: (q) => (q.state.data?.modules.some((m) => m.lessons.some((l) => l.quizJob === "queued")) ? 3000 : false),
+  })
 
   const lessons = useMemo(() => (course ? [...course.modules.flatMap((m) => m.lessons), ...course.unassignedLessons].sort((a, b) => a.position - b.position) : []), [course])
   const selectedId = params.get("lesson") ?? lessons[0]?._id
@@ -189,6 +202,8 @@ export function CourseEditor() {
             />
           </section>
 
+          <QuizBar courseId={course.id} lessons={lessons} />
+
           <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
             <div className="space-y-7">
               {course.modules.map((m) => (
@@ -212,6 +227,7 @@ export function CourseEditor() {
                                 <span>{length(l.endSeconds - l.startSeconds)}</span>
                                 {multiVideo && <span className="max-w-[14rem] truncate">{videoById.get(l.videoId)?.title}</span>}
                                 <NotesBadge lesson={l} />
+                                <QuizBadge lesson={l} />
                               </span>
                             </span>
                           </button>

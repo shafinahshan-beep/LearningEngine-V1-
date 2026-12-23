@@ -4,6 +4,7 @@ import type { z } from "zod"
 import * as courses from "../services/course.service.js"
 import * as generation from "../services/generation.service.js"
 import { courseInsights } from "../services/insights.service.js"
+import * as quizzes from "../services/quiz.service.js"
 import { ok } from "../utils/response.js"
 import type { adminListQuery, courseIdParams, generateBody, lessonParams, moduleParams } from "../validators/course.js"
 
@@ -39,6 +40,13 @@ export async function updateModule(req: Request, res: Response) {
 export async function updateLesson(req: Request, res: Response) {
   const { id, lessonId } = params<z.infer<typeof lessonParams>>(res)
   ok(res, await courses.updateLesson(id, lessonId, req.body))
+}
+
+export const writeQuizzes = async (_req: Request, res: Response) => ok(res, await quizzes.writeMissingQuizzes(params<Id>(res).id), 202)
+
+export async function writeQuiz(_req: Request, res: Response) {
+  const { id, lessonId } = params<z.infer<typeof lessonParams>>(res)
+  ok(res, await quizzes.writeQuizAgain(id, lessonId), 202)
 }
 
 export async function rewriteLesson(_req: Request, res: Response) {

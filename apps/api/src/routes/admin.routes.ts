@@ -37,6 +37,8 @@ adminRoutes.delete("/courses/:id", id, courses.remove)
 adminRoutes.patch("/courses/:id/modules/:moduleId", validate(moduleParams, "params"), validate(updateModuleBody), courses.updateModule)
 adminRoutes.patch("/courses/:id/lessons/:lessonId", validate(lessonParams, "params"), validate(updateLessonBody), courses.updateLesson)
 adminRoutes.post("/courses/:id/lessons/:lessonId/rewrite", validate(lessonParams, "params"), courses.rewriteLesson)
+adminRoutes.post("/courses/:id/quizzes", id, courses.writeQuizzes)
+adminRoutes.post("/courses/:id/lessons/:lessonId/quiz", validate(lessonParams, "params"), courses.writeQuiz)
 
 adminRoutes.post(
   "/videos/:youtubeId/transcript",

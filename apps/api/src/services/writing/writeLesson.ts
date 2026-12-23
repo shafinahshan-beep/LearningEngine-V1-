@@ -32,6 +32,7 @@ export type WrittenLesson = { title: string; notes: LessonNotes; model: string }
 
 /** Long lessons are trimmed to this many transcript characters to stay inside the model's context. */
 const MAX_TRANSCRIPT_CHARS = 40_000
+export const trimTranscript = (lines: string) => (lines.length > MAX_TRANSCRIPT_CHARS ? lines.slice(0, MAX_TRANSCRIPT_CHARS) + "\n[...]" : lines)
 
 /** Notes (and a title checked against the content) for one lesson, written only from its own transcript slice. */
 export async function writeLesson(input: {
@@ -42,8 +43,6 @@ export async function writeLesson(input: {
   lines: string
   models?: LlmModel[]
 }): Promise<WrittenLesson> {
-  const transcript =
-    input.lines.length > MAX_TRANSCRIPT_CHARS ? input.lines.slice(0, MAX_TRANSCRIPT_CHARS) + "\n[...]" : input.lines
   const { value, model } = await generateJson({
     system: NOTES_SYSTEM,
     user: `Course: ${input.courseTitle}
@@ -51,7 +50,7 @@ Planned lesson title: ${input.plannedTitle}
 Lesson runs ${clock(input.startSeconds)} to ${clock(input.endSeconds)}.
 
 Transcript:
-${transcript}`,
+${trimTranscript(input.lines)}`,
     schema: notesSchema,
     schemaName: "lesson_notes",
     models: input.models,

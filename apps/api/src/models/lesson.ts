@@ -2,6 +2,8 @@ import { model, Schema, type InferSchemaType } from "mongoose"
 
 /** "skipped": no transcript for this lesson, so no notes are written (nothing would be invented). */
 export const NOTES_STATUSES = ["pending", "written", "failed", "skipped"] as const
+/** Whether the AI is working on this lesson's quiz. "queued" covers waiting and writing. */
+export const QUIZ_JOBS = ["idle", "queued", "failed"] as const
 export const SOURCE_QUALITIES = ["transcript", "metadata-only"] as const
 
 const notesSchema = new Schema(
@@ -34,6 +36,17 @@ const notesSchema = new Schema(
   { _id: false }
 )
 
+const quizQuestionSchema = new Schema(
+  {
+    question: { type: String, required: true },
+    choices: { type: [String], required: true },
+    /** Index of the right choice. */
+    answer: { type: Number, required: true, min: 0 },
+    explanation: { type: String, default: "" },
+  },
+  { _id: false }
+)
+
 /** One short lesson: a slice [startSeconds, endSeconds) of one YouTube video. */
 const lessonSchema = new Schema(
   {
@@ -48,6 +61,10 @@ const lessonSchema = new Schema(
     summary: { type: String, default: "" },
     notes: { type: notesSchema, default: null },
     notesStatus: { type: String, enum: NOTES_STATUSES, default: "pending" },
+    quiz: { type: [quizQuestionSchema], default: [] },
+    /** Learners only see a quiz an admin has approved. A quiz the AI just wrote never is. */
+    quizApproved: { type: Boolean, default: false },
+    quizJob: { type: String, enum: QUIZ_JOBS, default: "idle" },
     sourceQuality: { type: String, enum: SOURCE_QUALITIES, default: "transcript" },
   },
   { timestamps: true }

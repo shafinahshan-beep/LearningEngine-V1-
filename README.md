@@ -20,6 +20,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 10 | Ready to go online: production setup, HTTPS, backups, CI | ✅ Done (full setup run locally on a copy of the real course; not yet on a real server) |
 | 11 | Password reset and email confirmation for learners | ✅ Done (checked in the browser with a local mailbox; not yet with a real email provider) |
 | 12 | Learner insights in the dashboard: who starts, who finishes, where they stop | ✅ Done (checked in the browser with example learners) |
+| 13 | Lesson quizzes: written by the AI, approved by an admin, answered by learners | ✅ Done (all 19 lessons of a copy of the real course, with local qwen3.5:9b) |
 
 ## Layout
 
@@ -100,6 +101,8 @@ Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,
 - **One build per course:** the same link returns the existing course. A course that says it is building with no job behind it is reported as `stalled` and can be rebuilt.
 - Generated courses are **drafts**; nothing is public until an admin publishes it.
 
+**Quizzes** are not part of a build. An admin asks for them in the course editor, for the whole course or one lesson, and the same worker writes them one at a time (course builds go first). Each quiz has 3–5 questions written only from that lesson's transcript.
+
 The worker runs inside the API process by default (`RUN_WORKER=true`). In production, set `RUN_WORKER=false` and run `npm run worker` separately.
 
 ## Dashboard
@@ -118,6 +121,7 @@ Open http://localhost:5173 and sign in with the seeded admin. In development Vit
 - **Build screen**: follows a build live, step by step, with resume for failed or stalled builds.
 - **Courses**: search and filter by status and build state; how many learners each course has and how many finished it.
 - **Course editor**: the whole course drawn as one strip cut into lessons; modules and lessons with times, lengths and notes status; a player limited to the selected lesson's slice; notes; editing of lessons (times are checked), module titles and course details; rewriting a lesson's notes; publish, unpublish and delete.
+- **Quizzes** (in the course editor): have the AI write the missing ones or one again, edit them, or write them by hand. Learners never see a quiz until an admin presses "Show to learners", also on a published course; a quiz written again has to be approved again. Read them before approving: the AI does get a question wrong now and then.
 - **Learners** (a tab in the course editor): how many learners finished, are still going or stopped, and the lesson they stopped at. Counts learners with an account only, and nobody is named.
 
 The admin token is kept in the browser's localStorage and sent as a Bearer token; it expires after `JWT_EXPIRES_IN`. `npm run build` builds the API and the dashboard (`apps/dashboard/dist`, static files to serve from any web server, with `/api` routed to the API).
@@ -136,6 +140,7 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 - **Catalog**: search, category and level filters (kept in the address, so they can be shared), and "Continue where you left off".
 - **Course page**: the course as a strip cut into lessons, modules, objectives, and a start/continue button.
 - **Lesson page**: the video from the lesson's start to its end, notes, key terms, and the lesson list. YouTube's player stops at the lesson's end, but a learner can still drag past it.
+- **Quiz** (on the lesson page, if the lesson has an approved one): a self-check with explanations. Answers aren't saved, and a quiz isn't needed to finish a lesson. The right answers are in the public API's reply, so don't use it for graded tests.
 - **Progress** is saved in the browser (`localStorage`) while signed out, and in the account when signed in. Signing in moves the browser's progress into the account. Regenerating a course resets everyone's progress in it, because its lessons get new ids.
 - **Accounts**: sign up with a name, email and password; change the password or the email address; reset a forgotten password by email; delete the account with all its progress. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
 
@@ -166,6 +171,8 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 | "No worker is running" | A build is queued but nothing processes builds | Start the API with `RUN_WORKER=true`, or `npm run worker` |
 | Steps marked "interrupted" | The build stopped during that step | Resume the build; that step runs again |
 | Lessons with "Notes failed" | The AI failed on those lessons (the build still finished) | Retry failed lessons, or "Write notes again" on one lesson |
+| Lessons with "Quiz failed" | The AI failed on that quiz, or its job was lost | "Write quiz" on the lesson, or write it by hand |
+| Quizzes stay on "being written" | No worker is running, or a course build is ahead of them | Start the worker; let the build finish |
 | Lessons with "Little speech" | That part of the video is music, silence or uncaptioned | Check it; write notes by hand if it needs them |
 | Lessons named after chapters with no notes, marked "metadata-only" | That video has no captions | Upload captions and rebuild |
 | 503 `QUEUE_UNAVAILABLE` when generating | Redis is down | Start Redis; the course is marked failed so you can rebuild it then |
@@ -203,6 +210,7 @@ Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 | POST | `/admin/courses/generate` | admin | Build a course from a YouTube link |
 | GET | `/admin/courses`, `/admin/courses/:id`, `/admin/courses/:id/build-log`, `/admin/stats` | admin | Review drafts, follow builds |
 | POST | `/admin/courses/:id/rebuild`, `/admin/courses/:id/lessons/:lessonId/rewrite` | admin | Resume a build, retry one lesson |
+| POST | `/admin/courses/:id/quizzes`, `/admin/courses/:id/lessons/:lessonId/quiz` | admin | Write the missing quizzes, or one lesson's |
 | PATCH | `/admin/courses/:id` (and `/modules/:moduleId`, `/lessons/:lessonId`, `/publish`, `/unpublish`) | admin | Edit and publish |
 | DELETE | `/admin/courses/:id` | admin | Delete a course (cached videos are kept) |
 | POST | `/admin/videos/:youtubeId/transcript` | admin | Upload captions for a video without them |

@@ -70,6 +70,8 @@ One lesson with its notes:
 
 `notes` is `null` for lessons built without captions (`sourceQuality: "metadata-only"`) or whose notes failed. `previousPosition`/`nextPosition` are `null` at the ends.
 
+`quiz` is a list of `{ question, choices: string[], answer, explanation }`, where `answer` is the index of the right choice. It is empty unless an admin approved the lesson's quiz. The answers are public: it is a self-check, not a test.
+
 ## Auth
 
 ### `POST /auth/login`
@@ -175,6 +177,16 @@ Resumes a failed or stalled build from the first unfinished step; finished steps
 
 Writes one lesson's notes again. 202. 400 for a lesson without a transcript.
 
+### `POST /admin/courses/:id/quizzes`
+
+Has the AI write a quiz for every lesson that has a transcript and no quiz yet. Existing quizzes are never touched. 202 with `{ queued: 12 }`. 409 if there is nothing to write or the course is being built.
+
+### `POST /admin/courses/:id/lessons/:lessonId/quiz`
+
+Writes one lesson's quiz, replacing the one it has once the new one is ready. 202. 400 for a lesson without a transcript.
+
+In `GET /admin/courses/:id` each lesson has `quiz`, `quizApproved`, and `quizJob`: `queued` (waiting or being written), `failed`, or `idle`. A quiz the AI wrote is never approved by itself.
+
 ### `PATCH /admin/courses/:id`
 
 Any of: `title`, `slug`, `description`, `overview`, `targetAudience`, `level`, `language`, `category`, `thumbnailUrl`, `prerequisites[]`, `learningObjectives[]`. A slug already used by another course is a 409.
@@ -185,7 +197,7 @@ Any of: `title`, `description`, `learningObjectives[]`.
 
 ### `PATCH /admin/courses/:id/lessons/:lessonId`
 
-Any of: `title`, `summary`, `notes` (whole notes object, same shape as above), `startSeconds`, `endSeconds`. A new time range must end after it starts, stay inside the video, and not overlap another lesson of the same video (400 otherwise). Saving notes marks them written.
+Any of: `title`, `summary`, `notes` (whole notes object, same shape as above), `quiz` (the whole list, at most 10 questions with 2–6 different choices each), `quizApproved` (show it to learners), `startSeconds`, `endSeconds`. A new time range must end after it starts, stay inside the video, and not overlap another lesson of the same video (400 otherwise). Saving notes marks them written.
 
 ### `PATCH /admin/courses/:id/publish` and `/unpublish`
 

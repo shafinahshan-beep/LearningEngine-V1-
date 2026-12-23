@@ -3,6 +3,7 @@ import { useEffect, useRef } from "react"
 import { Link, useNavigate, useParams } from "react-router"
 
 import { KeyTerms, NotesView } from "../components/NotesView"
+import { Quiz } from "../components/Quiz"
 import { cx, isMissing, LoadError, Loading, primaryButton, quietButton, Tick } from "../components/ui"
 import { setDone, useProgress, visit } from "../lib/account"
 import { api, type Course } from "../lib/api"
@@ -80,6 +81,8 @@ export function LessonPage() {
           </div>
 
           {lesson.notes && lesson.notes.keyTerms.length > 0 && <div className="mt-8 lg:hidden"><KeyTerms terms={lesson.notes.keyTerms} /></div>}
+
+          {lesson.quiz && lesson.quiz.length > 0 && <Quiz key={lesson.id} questions={lesson.quiz} />}
 
           <nav aria-label="Lesson" className="mt-10 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-6">
             {lesson.previousPosition ? <Link to={`${courseUrl}/lessons/${lesson.previousPosition}`} className={quietButton}>Previous lesson</Link> : <Link to={courseUrl} className={quietButton}>Course overview</Link>}
