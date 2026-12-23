@@ -11,7 +11,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "seed:admin": "tsx src/scripts/seedAdmin.ts",
-    "inspect:source": "tsx src/scripts/inspectSource.ts"
+    "inspect:source": "tsx src/scripts/inspectSource.ts",
+    "plan:source": "tsx src/scripts/planSource.ts"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

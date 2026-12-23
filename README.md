@@ -10,7 +10,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 |---|---|---|
 | 1 | Foundation: monorepo, API skeleton, config, MongoDB + Redis, models, admin auth, errors, tests | ✅ Done |
 | 2 | YouTube metadata, chapters, transcripts, manual upload | ✅ Done (playlist check needs a YouTube API key) |
-| 3 | Lesson planning (windows, plan repair), modules | ⏳ |
+| 3 | Lesson planning (windows, plan repair), modules | ✅ Done (verified with local qwen3.5:9b on a 4.5 h tutorial) |
 | 4 | Lesson notes + BullMQ pipeline | ⏳ |
 | 5 | Public + admin REST API | ⏳ |
 | 6 | Admin dashboard | ⏳ |
@@ -30,6 +30,8 @@ apps/
       providers/youtube/  YouTube Data API client (metadata, playlists, chapters, limits)
       providers/transcript/  caption providers: youtube (free), supadata (paid fallback)
       utils/              URL parsing, durations, chapters, transcript lines, SRT/VTT
+      providers/llm/      LLM adapters: Ollama (local) and any OpenAI-compatible API, fallback chain
+      services/planning/  lesson planning: windows, plan repair, chapter fallback, modules
       jobs/               (Phase 4: generation pipeline)
       scripts/seedAdmin.ts
     tests/                Vitest + Supertest
@@ -55,6 +57,19 @@ Ports clash with other projects? Set `MONGO_PORT` / `REDIS_PORT` before `npm run
 
 The default `youtube` provider reads a video's existing captions for free, with no API key. It uses YouTube's internal player API, which YouTube changes from time to time, so it can stop working without warning. For a backup, set `SUPADATA_API_KEY` and `TRANSCRIPT_PROVIDERS=youtube,supadata`. Videos with no captions can be given a transcript by hand through the upload endpoint.
 
+## How lessons are planned
+
+Each video is split into lessons of 8–15 minutes (hard limits 4–18):
+
+1. Long videos are cut into ~30-minute windows, moved onto nearby chapter starts.
+2. The LLM gets one window's transcript and proposes only lesson **start times** and titles.
+3. Code repairs the plan: sorts, clamps into the window, snaps to chapters within 90 s, merges pieces under 4 min, and derives each end from the next start, so there are never gaps or overlaps.
+4. Lessons still over 18 minutes are planned again on their own, then split evenly if needed.
+5. If every model fails, or a video has no transcript, lessons follow the chapters (short neighbours merged) or equal parts. Lessons without a transcript are marked `metadata-only`.
+6. Lessons are grouped into modules of 3–8 by one more LLM call (fallback: one module per playlist video, or sections of ~6).
+
+Configure models with `LLM_MODELS`, a fallback chain such as `ollama:qwen3.5:9b,openai:gpt-4.1-mini`. A model that fails all its retries is skipped for 60 s.
+
 ## Scripts
 
 | Command | What it does |
@@ -64,6 +79,7 @@ The default `youtube` provider reads a video's existing captions for free, with 
 | `npm run typecheck` | TypeScript check |
 | `npm run build` | Compile the API to `apps/api/dist` |
 | `npm run inspect:source -- "<url>"` | Fetch a video or playlist and its transcripts, and print a summary |
+| `npm run plan:source -- "<url>" [--no-llm]` | Plan a course from a URL without saving it; prints lessons and modules and checks the rules |
 | `npm run seed:admin` | Create the admin from `SEED_ADMIN_EMAIL` / `SEED_ADMIN_PASSWORD` (`-- --reset-password` to change it) |
 
 ## API so far

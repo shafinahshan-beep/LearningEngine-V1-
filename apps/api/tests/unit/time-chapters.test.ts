@@ -52,6 +52,23 @@ Follow me on twitter`
     ])
   })
 
+  it("reads freeCodeCamp-style lines with an emoji and a hidden zero-width space (regression)", () => {
+    const fcc = "Course contents\n⌨️ (00:00\u200B) Introduction \n⌨️ (01:41\u200B) What Is Node \n⌨️ (1:02:56\u200B) Course Requirements \nThanks!"
+    expect(parseChapters(fcc, 8000)).toEqual([
+      { title: "Introduction", startSeconds: 0 },
+      { title: "What Is Node", startSeconds: 101 },
+      { title: "Course Requirements", startSeconds: 3776 },
+    ])
+  })
+
+  it("reads titles written before the timestamp", () => {
+    expect(parseChapters("Intro 0:00\nSetup - 2:00\nWrap up (9:00)", 600).map((c) => c.title)).toEqual(["Intro", "Setup", "Wrap up"])
+  })
+
+  it("ignores sentences that merely mention a time", () => {
+    expect(parseChapters("0:00 Intro\nskip to 3:00 if you know this\n4:00 Setup\n8:00 End", 600).map((c) => c.title)).toEqual(["Intro", "Setup", "End"])
+  })
+
   it("needs at least three chapters", () => {
     expect(parseChapters("0:00 Intro\n5:00 Outro", 600)).toEqual([])
   })
