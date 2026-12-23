@@ -18,6 +18,7 @@ The full specification is in [course-service-prompt.md](course-service-prompt.md
 | 8 | Student website | ✅ Done (checked in the browser on a copy of the real course) |
 | 9 | Student accounts | ✅ Done (checked in the browser on a copy of the real course) |
 | 10 | Ready to go online: production setup, HTTPS, backups, CI | ✅ Done (full setup run locally on a copy of the real course; not yet on a real server) |
+| 11 | Password reset and email confirmation for learners | ✅ Done (checked in the browser with a local mailbox; not yet with a real email provider) |
 
 ## Layout
 
@@ -42,7 +43,7 @@ apps/
     tests/                Vitest + Supertest
   dashboard/              admin app: React + Vite + Tailwind (src/pages, src/components, src/lib/api.ts)
   student/                student website: React + Vite + Tailwind, with optional student accounts
-docker-compose.yml        MongoDB + Redis for local development
+docker-compose.yml        MongoDB, Redis and a test mailbox for local development
 Dockerfile                production images: the API and worker, and Caddy with both websites
 deploy/                   production setup: compose file, Caddy config, backup and restore
 .github/workflows/ci.yml  typecheck, tests, and a start of the full production setup
@@ -54,7 +55,7 @@ Requires Node.js 22+ and Docker.
 
 ```powershell
 npm install
-npm run services:up                                  # MongoDB on 27017, Redis on 6381
+npm run services:up                                  # MongoDB on 27017, Redis on 6381, test mailbox on 8025
 Copy-Item apps/api/.env.example apps/api/.env        # then set JWT_SECRET and SEED_ADMIN_*
 npm run seed:admin                                   # creates the first admin
 npm run dev:api                                      # http://localhost:4000/api/v1
@@ -134,9 +135,9 @@ Open http://localhost:5174. **A course appears here once it is published in the 
 - **Course page**: the course as a strip cut into lessons, modules, objectives, and a start/continue button.
 - **Lesson page**: the video from the lesson's start to its end, notes, key terms, and the lesson list. YouTube's player stops at the lesson's end, but a learner can still drag past it.
 - **Progress** is saved in the browser (`localStorage`) while signed out, and in the account when signed in. Signing in moves the browser's progress into the account. Regenerating a course resets everyone's progress in it, because its lessons get new ids.
-- **Accounts**: sign up with a name, email and password; change the password; delete the account with all its progress. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
+- **Accounts**: sign up with a name, email and password; change the password or the email address; reset a forgotten password by email; delete the account with all its progress. A session lasts 30 days in an `HttpOnly` cookie that only the student routes receive. Student accounts are stored apart from admins and can never open an admin route.
 
-Not built yet: resetting a forgotten password and confirming email addresses. Both need an email provider.
+- **Emails** go through any SMTP server (`SMTP_HOST` and friends in `apps/api/.env`). In development they land in a local mailbox at http://localhost:8025, or in the API's log if `SMTP_HOST` is empty. In production without a mail server everything works except password resets and changes of address.
 
 `npm run build` writes static files to `apps/student/dist`. Serve them from any web server with `/api` routed to the API and unknown paths falling back to `index.html`. The site's own `Referrer-Policy` must not be `no-referrer`: YouTube refuses to play embeds without a referrer.
 
@@ -193,6 +194,7 @@ Full reference: [docs/API.md](docs/API.md). Everything is under `/api/v1`.
 | GET | `/categories` | none | Categories of published courses, for filters |
 | GET | `/courses`, `/courses/:slug`, `/courses/:slug/lessons/:position` | none | Published courses only, cacheable |
 | POST | `/student/signup`, `/student/signin`, `/student/signout` | none | Student account; sets a session cookie |
+| POST | `/student/password/forgot`, `/student/password/reset`, `/student/email/confirm` | none | Links sent by email |
 | GET | `/student/me`, `/student/progress` | student | The account and its progress |
 | PATCH | `/student/progress/:courseId` | student | Lesson opened, finished or un-finished |
 | POST | `/auth/login` | none | Admin JWT |

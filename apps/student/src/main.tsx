@@ -11,6 +11,7 @@ import { Account } from "./pages/Account"
 import { Catalog } from "./pages/Catalog"
 import { CoursePage } from "./pages/CoursePage"
 import { LessonPage } from "./pages/LessonPage"
+import { ConfirmEmail, ForgotPassword, ResetPassword } from "./pages/EmailLinks"
 import { NotFound } from "./pages/NotFound"
 import { SignIn } from "./pages/SignIn"
 
@@ -23,6 +24,9 @@ const router = createBrowserRouter([
       { path: "/courses/:slug/lessons/:position", element: <LessonPage /> },
       { path: "/signin", element: <SignIn key="in" /> },
       { path: "/signup", element: <SignIn key="up" isNew /> },
+      { path: "/forgot-password", element: <ForgotPassword /> },
+      { path: "/reset-password", element: <ResetPassword /> },
+      { path: "/confirm-email", element: <ConfirmEmail /> },
       { path: "/account", element: <Account /> },
       { path: "*", element: <NotFound /> },
     ],

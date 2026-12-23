@@ -67,6 +67,15 @@ async function enter(student: Student) {
 
 export const signUp = async (name: string, email: string, password: string) => enter(await api.signUp({ name, email, password }))
 export const signIn = async (email: string, password: string) => enter(await api.signIn({ email, password }))
+export const resetPassword = async (token: string, password: string) => enter(await api.resetPassword({ token, password }))
+
+export async function confirmEmail(token: string) {
+  const { email } = await api.confirmEmail(token)
+  // The link may have been opened in a browser that is signed in, here or in another tab.
+  await queryClient.invalidateQueries({ queryKey: ["me"] })
+  tabs?.postMessage("changed")
+  return email
+}
 
 /** Forgets the account in this browser. The session itself must already be over. */
 export function leave() {

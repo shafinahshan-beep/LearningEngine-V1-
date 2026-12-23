@@ -20,6 +20,8 @@ export function Account() {
   const { data: student, error, refetch } = useStudentQuery()
   const leaving = useRef(false)
   const [changed, setChanged] = useState(false)
+  const [resent, setResent] = useState(false)
+  const [sentTo, setSentTo] = useState("")
 
   const goodbye = () => {
     leaving.current = true
@@ -35,6 +37,17 @@ export function Account() {
     form.reset()
     setChanged(true)
   })
+  const resend = useForm(async () => {
+    setResent(false)
+    await orSignedOut(api.resendConfirmation())
+    setResent(true)
+  })
+  const newEmail = useForm(async (v, form) => {
+    setSentTo("")
+    await orSignedOut(api.changeEmail({ email: v.email!, password: v.password! }))
+    form.reset()
+    setSentTo(v.email!)
+  })
   const remove = useForm(async (v) => {
     await orSignedOut(api.deleteAccount({ password: v.password! }))
     goodbye()
@@ -49,6 +62,14 @@ export function Account() {
       <div className="max-w-md">
         <h1 className="text-4xl font-bold break-words">{student.name}</h1>
         <p className="mt-2 text-lg break-words text-muted">{student.email}</p>
+        {student.unconfirmed && (
+          <form onSubmit={resend.onSubmit} className="mt-5 space-y-3 rounded-xl bg-surface p-5 ring-1 ring-line">
+            <p>Confirm your email address, so you can get back in if you forget your password. We've sent you a link.</p>
+            <button disabled={resend.busy} className={cx(quietButton, "disabled:opacity-60")}>Send a new link</button>
+            <FormError>{resend.message}</FormError>
+            <p role="status">{resent && "Sent. Look in your spam folder if it doesn't arrive."}</p>
+          </form>
+        )}
         <form onSubmit={signOut.onSubmit} className="mt-6 space-y-3">
           <button disabled={signOut.busy} className={quietButton}>Sign out</button>
           <FormError>{signOut.message}</FormError>
@@ -69,6 +90,18 @@ export function Account() {
         </section>
 
         <details className="mt-12 border-t border-line pt-6">
+          <summary className="cursor-pointer font-bold">Change your email address</summary>
+          <p className="mt-3 text-muted">We'll send a link to the new address. Your account keeps the old one until you open it.</p>
+          <form onSubmit={newEmail.onSubmit} noValidate className="mt-5 space-y-5">
+            <Field label="New email" id="new-email" name="email" type="email" autoComplete="email" error={newEmail.fields.email} />
+            <Field label="Password" id="email-password" name="password" type="password" autoComplete="current-password" error={newEmail.fields.password} />
+            <FormError>{newEmail.message}</FormError>
+            <button disabled={newEmail.busy} className={cx(quietButton, "disabled:opacity-60")}>Send the link</button>
+            <p role="status" className="break-words">{sentTo && `We've sent a link to ${sentTo}. Open it to finish the change.`}</p>
+          </form>
+        </details>
+
+        <details className="mt-6 border-t border-line pt-6">
           <summary className="cursor-pointer font-bold">Delete your account</summary>
           <p className="mt-3 text-muted">This removes your account and your progress in every course. It can't be undone.</p>
           <form onSubmit={remove.onSubmit} noValidate className="mt-5 space-y-5">

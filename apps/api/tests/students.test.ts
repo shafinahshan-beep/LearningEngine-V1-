@@ -32,7 +32,7 @@ describe("student accounts", () => {
   it("signs up, stays signed in with a protected cookie, and never returns the password hash", async () => {
     const agent = request.agent(app)
     const res = await agent.post(`${S}/signup`).send({ ...SAM, email: "Sam@Test.dev" }).expect(201)
-    expect(res.body.data).toEqual({ id: expect.any(String), name: "Sam", email: "sam@test.dev" })
+    expect(res.body.data).toEqual({ id: expect.any(String), name: "Sam", email: "sam@test.dev", unconfirmed: true })
     const cookie = res.headers["set-cookie"]![0]!
     expect(cookie).toMatch(/HttpOnly/)
     expect(cookie).toMatch(/SameSite=Lax/)

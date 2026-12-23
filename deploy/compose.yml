@@ -32,6 +32,8 @@ x-api-env: &api-env
   TRUST_PROXY: "1"
   # Both websites call the API on their own address, so no other origin needs access.
   CORS_ORIGINS: ""
+  # Links in emails go to the learner site.
+  SITE_URL: ${SITE_URL:-https://${SITE_ADDRESS}}
 
 services:
   web:

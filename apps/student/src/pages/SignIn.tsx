@@ -1,7 +1,7 @@
 import { Link, Navigate, useSearchParams } from "react-router"
 
 import { Field, FormError, useForm } from "../components/form"
-import { cx, primaryButton } from "../components/ui"
+import { cx, primaryButton, textLink } from "../components/ui"
 import { signIn, signUp, useStudent } from "../lib/account"
 import { useLocalProgress } from "../lib/localProgress"
 import { safeNext, withNext } from "../lib/next"
@@ -32,9 +32,10 @@ export function SignIn({ isNew = false }: { isNew?: boolean }) {
           <FormError>{form.message}</FormError>
           <button disabled={form.busy} className={cx(primaryButton, "w-full disabled:opacity-60")}>{form.busy ? (isNew ? "Creating your account…" : "Signing in…") : title}</button>
         </form>
-        <p className="mt-6 text-muted">
+        {!isNew && <p className="mt-6"><Link to="/forgot-password" className={textLink}>Forgot your password?</Link></p>}
+        <p className={cx("text-muted", isNew ? "mt-6" : "mt-3")}>
           {isNew ? "Already have an account? " : "New here? "}
-          <Link to={withNext(isNew ? "/signin" : "/signup", next)} className="font-bold text-accent-strong underline-offset-4 hover:underline">{isNew ? "Sign in" : "Create an account"}</Link>
+          <Link to={withNext(isNew ? "/signin" : "/signup", next)} className={textLink}>{isNew ? "Sign in" : "Create an account"}</Link>
         </p>
       </div>
     </div>

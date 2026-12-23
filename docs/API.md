@@ -84,19 +84,28 @@ The signed-in admin.
 
 Learner accounts, used by the student site. Sign-up and sign-in set the `learning-session` cookie (`HttpOnly`, `SameSite=Lax`, 30 days, `Secure` in production); there is no token to handle. An admin token doesn't work here, and a student session doesn't work on admin routes. Changes sent from another site are refused with 403. Responses are never cached.
 
-Limits per IP: 120 requests a minute, 10 failed password attempts per 15 minutes, 40 sign-ups an hour.
+Limits per IP: 120 requests a minute, 10 failed password attempts per 15 minutes, 10 requests that send an email per 15 minutes, 40 sign-ups an hour.
 
 | Method | Path | Body | Returns |
 |---|---|---|---|
-| POST | `/student/signup` | `{ name, email, password }` | 201 `{ id, name, email }`; 409 if the email has an account |
-| POST | `/student/signin` | `{ email, password }` | `{ id, name, email }`; 401 if either is wrong |
+| POST | `/student/signup` | `{ name, email, password }` | 201 student; 409 if the email has an account |
+| POST | `/student/signin` | `{ email, password }` | Student; 401 if either is wrong |
 | POST | `/student/signout` | | `null` |
-| GET | `/student/me` | | `{ id, name, email }`, or `null` when signed out |
+| GET | `/student/me` | | Student, or `null` when signed out |
 | POST | `/student/password` | `{ currentPassword, newPassword }` | `null`; ends the student's other sessions |
+| POST | `/student/password/forgot` | `{ email }` | `null`, whether or not the address has an account |
+| POST | `/student/password/reset` | `{ token, password }` | Student; signs this browser in and every other one out |
+| POST | `/student/email` | `{ email, password }` | `null`; emails a link to the new address, which counts once it is opened |
+| POST | `/student/email/resend` | | `null`; a new link for the current address |
+| POST | `/student/email/confirm` | `{ token }` | `{ email }`; no session needed |
 | DELETE | `/student/account` | `{ password }` | `null`; deletes the account and its progress |
 | GET | `/student/progress` | | `{ [courseId]: { done: lessonId[], last: lessonId \| null, at } }` (`at` in ms) |
 | PATCH | `/student/progress/:courseId` | `{ lessonId, done? }` | `null`; without `done` the lesson was only opened |
 | POST | `/student/progress/merge` | the same shape as `GET /student/progress` | The combined progress |
+
+A student is `{ id, name, email, unconfirmed }`; `unconfirmed` means the site should ask them to confirm their address.
+
+Tokens come from the links in emails (`/reset-password#<token>`, `/confirm-email#<token>`). They work once: a reset for one hour, a confirmation for 7 days. A used, expired or unknown one answers 400 `LINK_INVALID`. An account gets at most three links of each kind an hour. In production without `SMTP_HOST`, the routes that send email answer 409 `EMAIL_OFF`.
 
 New passwords need at least 8 characters and at most 72 bytes. A wrong current password answers 403 `WRONG_PASSWORD`. Merging adds finished lessons, never removes them, ignores ids that aren't lessons of the course, and can be repeated safely.
 

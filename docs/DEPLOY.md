@@ -9,6 +9,7 @@ Everything runs on one Linux server with Docker: both websites, the API, the cou
 - **Two addresses** on a domain you own, such as `learn.example.com` for learners and `studio.example.com` for the dashboard. Give each a DNS **A record** with the server's IPv4 address. Skip AAAA (IPv6) records: Docker can hide IPv6 visitors behind one address, and they would then share one rate limit.
 - **A YouTube Data API key.**
 - **An AI model the server can reach** (see below).
+- **An email provider**, so learners can reset a forgotten password (see [Email](#email)). You can add it later.
 
 ### Two things that differ from your own computer
 
@@ -52,6 +53,17 @@ Run these in the `learning-engine` folder.
 **Never add `-v` to `down`**: it deletes the database.
 
 Back up before an update. An update during a course build is safe: the build carries on from its last finished step.
+
+## Email
+
+Learners get an email to confirm their address, to reset a forgotten password, and when their password changes or someone asks to change their address.
+
+1. Sign up with an email provider that offers SMTP (Resend, Postmark, Amazon SES, Brevo and others).
+2. Verify your domain there. The provider gives you a few DNS records (SPF, DKIM); without them the emails land in spam.
+3. Fill in the `SMTP_…` lines and `MAIL_FROM` in `deploy/.env`, then run `docker compose -f deploy/compose.yml up -d`.
+4. Create a learner account with your own address and check that the email arrives.
+
+Port 587 or 465 both work; many servers block port 25. An email that can't be sent shows up as "Email not sent" in `logs api`, with the reason. Turn off link tracking at the provider: the links are private and work once.
 
 ## Backups
 
@@ -97,13 +109,14 @@ Then restore `home.archive.gz` on the server as above. Your admin sign-in comes 
 
 ## Trying it on your own computer first
 
-Put these in `deploy/.env`, start it as above, and open http://learn.localhost:8088 and http://studio.localhost:8088. It uses its own database, so your development data isn't touched.
+Put these in `deploy/.env` with a `JWT_SECRET`, start it as above, and open http://learn.localhost:8088 and http://studio.localhost:8088. It uses its own database, so your development data isn't touched.
 
 ```
 SITE_ADDRESS=http://learn.localhost
 ADMIN_ADDRESS=http://studio.localhost
 HTTP_PORT=127.0.0.1:8088
 HTTPS_PORT=127.0.0.1:8443
+SITE_URL=http://learn.localhost:8088
 ```
 
 ## How it is protected
@@ -121,6 +134,8 @@ HTTPS_PORT=127.0.0.1:8443
 | `set SITE_ADDRESS in deploy/.env` | `deploy/.env` is missing or not filled in |
 | `api` keeps restarting | `logs api` names the setting that is wrong |
 | Learners can't stay signed in | The site must be opened over `https://`; the session cookie isn't sent over plain HTTP |
+| "This site can't send email yet" | Fill in the email settings, see [Email](#email) |
+| Emails don't arrive | Look for "Email not sent" in `logs api`, and check the domain at your email provider |
 | A build waits and never starts | `ps` should show `worker` running; read `logs worker` |
 
 Problems with a course build itself are covered in the [README](../README.md#when-things-go-wrong).

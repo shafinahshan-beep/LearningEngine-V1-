@@ -13,6 +13,12 @@ services:
       - "127.0.0.1:${REDIS_PORT:-6381}:6379"
     volumes:
       - redis-data:/data
+  # A mailbox that catches every email the API sends in development. Read them at http://localhost:8025
+  mail:
+    image: axllent/mailpit:v1.35
+    ports:
+      - "127.0.0.1:${MAIL_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAIL_WEB_PORT:-8025}:8025"
 volumes:
   mongo-data:
   redis-data:

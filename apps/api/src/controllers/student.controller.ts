@@ -5,7 +5,19 @@ import { clearSessionCookie, sessionToken, setSessionCookie } from "../middlewar
 import * as progress from "../services/progress.service.js"
 import * as students from "../services/student.service.js"
 import { ok } from "../utils/response.js"
-import type { changePasswordBody, deleteAccountBody, ProgressMap, progressBody, progressParams, signInBody, signUpBody } from "../validators/student.js"
+import type {
+  changeEmailBody,
+  changePasswordBody,
+  confirmEmailBody,
+  deleteAccountBody,
+  forgotPasswordBody,
+  ProgressMap,
+  progressBody,
+  progressParams,
+  resetPasswordBody,
+  signInBody,
+  signUpBody,
+} from "../validators/student.js"
 
 export async function signUp(req: Request, res: Response) {
   const { student, token } = await students.signUp(req.body as z.infer<typeof signUpBody>)
@@ -35,6 +47,33 @@ export function me(req: Request, res: Response) {
 export async function changePassword(req: Request, res: Response) {
   const { currentPassword, newPassword } = req.body as z.infer<typeof changePasswordBody>
   await students.changePassword(req.student!.id, req.studentToken!, currentPassword, newPassword)
+  ok(res, null)
+}
+
+export function forgotPassword(req: Request, res: Response) {
+  students.forgotPassword((req.body as z.infer<typeof forgotPasswordBody>).email)
+  ok(res, null)
+}
+
+export async function resetPassword(req: Request, res: Response) {
+  const body = req.body as z.infer<typeof resetPasswordBody>
+  const { student, token } = await students.resetPassword(body.token, body.password)
+  setSessionCookie(res, token)
+  ok(res, student)
+}
+
+export async function confirmEmail(req: Request, res: Response) {
+  ok(res, await students.confirmEmail((req.body as z.infer<typeof confirmEmailBody>).token))
+}
+
+export async function resendConfirmation(req: Request, res: Response) {
+  await students.resendConfirmation(req.student!)
+  ok(res, null)
+}
+
+export async function changeEmail(req: Request, res: Response) {
+  const { email, password } = req.body as z.infer<typeof changeEmailBody>
+  await students.changeEmail(req.student!.id, email, password)
   ok(res, null)
 }
 

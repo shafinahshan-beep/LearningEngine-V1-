@@ -53,13 +53,19 @@ export const api = {
   signIn: (body: { email: string; password: string }) => send<Student>("POST", "/signin", body),
   signOut: () => send<null>("POST", "/signout"),
   changePassword: (body: { currentPassword: string; newPassword: string }) => send<null>("POST", "/password", body),
+  forgotPassword: (body: { email: string }) => send<null>("POST", "/password/forgot", body),
+  resetPassword: (body: { token: string; password: string }) => send<Student>("POST", "/password/reset", body),
+  confirmEmail: (token: string) => send<{ email: string }>("POST", "/email/confirm", { token }),
+  resendConfirmation: () => send<null>("POST", "/email/resend"),
+  changeEmail: (body: { email: string; password: string }) => send<null>("POST", "/email", body),
   deleteAccount: (body: { password: string }) => send<null>("DELETE", "/account", body),
   progress: () => send<Progress>("GET", "/progress"),
   mergeProgress: (local: Progress) => send<Progress>("POST", "/progress/merge", local),
   recordLesson: (courseId: string, lessonId: string, done?: boolean) => send<null>("PATCH", `/progress/${ref(courseId)}`, { lessonId, done }),
 }
 
-export type Student = { id: string; name: string; email: string }
+/** `unconfirmed`: ask the learner to confirm their email address. */
+export type Student = { id: string; name: string; email: string; unconfirmed: boolean }
 export type PageMeta = { page: number; limit: number; total: number; pages: number }
 export type Category = { name: string; courseCount: number }
 export type Level = "beginner" | "intermediate" | "advanced" | "all-levels"

@@ -8,7 +8,7 @@ it("goes only to pages of this site", () => {
 })
 
 it("doesn't return to the sign-in pages", () => {
-  for (const loop of ["/signin", "/signup?next=%2F"]) expect(safeNext(loop)).toBe("/")
+  for (const loop of ["/signin", "/signup?next=%2F", "/forgot-password", "/reset-password#abc"]) expect(safeNext(loop)).toBe("/")
   expect(withNext("/signin", "/")).toBe("/signin")
   expect(withNext("/signup", "/account")).toBe("/signup?next=%2Faccount")
 })

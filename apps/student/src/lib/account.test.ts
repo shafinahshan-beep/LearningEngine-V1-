@@ -5,7 +5,7 @@ import type { Progress } from "./progress"
 const KEY = "learning-engine-progress"
 const id = (n: number) => String(n).repeat(24)
 const [COURSE, A, B] = [id(1), id(2), id(3)]
-const SAM = { id: id(9), name: "Sam", email: "sam@test.dev" }
+const SAM = { id: id(9), name: "Sam", email: "sam@test.dev", unconfirmed: false }
 
 /** A stand-in for the student API: one account, and switches to make it fail. */
 function server() {
